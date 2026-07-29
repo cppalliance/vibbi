@@ -1,0 +1,4 @@
+# The workspace denies `unwrap`/`expect` in library code; tests are exempt so
+# assertions can fail loudly with a clear panic message.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

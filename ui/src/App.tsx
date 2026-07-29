@@ -1,43 +1,10 @@
-import { createSignal, onMount } from "solid-js";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import Shell from "./shell/Shell";
 
-interface AppInfo {
-  name: string;
-  version: string;
-}
-
+// The app is just the static docking shell for this milestone. Panel contents,
+// side-bar views, and the menu/status bars are placeholders; the editor area
+// and bottom panel are real Dockview groups with persisted layout.
 function App() {
-  const [info, setInfo] = createSignal<AppInfo | null>(null);
-  const [error, setError] = createSignal<string | null>(null);
-
-  const load = async () => {
-    setError(null);
-    try {
-      setInfo(await invoke<AppInfo>("app_version"));
-    } catch (err) {
-      setError(String(err));
-    }
-  };
-
-  onMount(load);
-
-  return (
-    <main class="container">
-      <h1>vibbi</h1>
-      <p>Rust + Tauri v2 editor substrate.</p>
-      <button type="button" onClick={load}>
-        Call app_version command
-      </button>
-      <p class="result">
-        {error()
-          ? `error: ${error()}`
-          : info()
-            ? `${info()!.name} v${info()!.version}`
-            : "calling backend..."}
-      </p>
-    </main>
-  );
+  return <Shell />;
 }
 
 export default App;

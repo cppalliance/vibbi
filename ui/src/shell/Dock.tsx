@@ -1,0 +1,52 @@
+// Thin Solid mount for the framework-agnostic `dockview-core`. Dockview owns
+// its own DOM and state, so it is created imperatively once on mount and torn
+// down on cleanup; no Solid signal tracks the dock's internals. This is the
+// "vanilla dockview + thin Solid mount" path (see the design note in the PR).
+import { createDockview, themeAbyss } from "dockview-core";
+import type { DockviewApi } from "dockview-core";
+import { onCleanup, onMount } from "solid-js";
+import "dockview-core/dist/styles/dockview.css";
+
+import { buildDefaultLayout, createComponent } from "./panels";
+import { loadLayout, saveLayout } from "./layout";
+
+export default function Dock() {
+  let host!: HTMLDivElement;
+
+  onMount(() => {
+    const api: DockviewApi = createDockview(host, {
+      theme: themeAbyss,
+      createComponent,
+    });
+
+    // Restore the persisted layout, or lay out the defaults on first run.
+    void loadLayout().then((serialized) => {
+      if (serialized) {
+        try {
+          api.fromJSON(serialized);
+          return;
+        } catch (err) {
+          console.warn("failed to restore layout; using defaults", err);
+          api.clear();
+        }
+      }
+      buildDefaultLayout(api);
+    });
+
+    // Persist after the dock settles. A short debounce coalesces the burst of
+    // change events a drag/resize emits into a single write.
+    let timer: number | undefined;
+    const changeSub = api.onDidLayoutChange(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void saveLayout(api.toJSON()), 400);
+    });
+
+    onCleanup(() => {
+      window.clearTimeout(timer);
+      changeSub.dispose();
+      api.dispose();
+    });
+  });
+
+  return <div ref={host} class="vibbi-dock" />;
+}
