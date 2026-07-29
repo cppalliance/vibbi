@@ -4,7 +4,7 @@
 // visibility) live in the workbench service so commands can toggle them too.
 // This component also mounts the interaction surfaces (command palette, quick
 // open, notifications, context menus) and owns the global keybindings.
-import { For, Show, onCleanup, onMount } from "solid-js";
+import { For, Match, Show, Switch, onCleanup, onMount } from "solid-js";
 
 import Dock from "./Dock";
 import "./shell.css";
@@ -17,6 +17,7 @@ import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import Explorer from "../explorer/Explorer";
+import Search from "../search/Search";
 import { openContextMenu } from "../services/contextMenu";
 import { newUntitledDocument, saveActiveDocument } from "../services/editor";
 import { addFolder } from "../services/fs";
@@ -58,6 +59,9 @@ export default function Shell() {
       if (ctrl && event.shiftKey && (event.key === "P" || event.key === "p")) {
         event.preventDefault();
         openCommandPalette();
+      } else if (ctrl && event.shiftKey && (event.key === "F" || event.key === "f")) {
+        event.preventDefault();
+        showView("search");
       } else if (ctrl && !event.shiftKey && (event.key === "P" || event.key === "p")) {
         event.preventDefault();
         openQuickOpen();
@@ -153,12 +157,14 @@ export default function Shell() {
               class="vibbi-sidebar-body"
               onContextMenu={onSideBarContextMenu}
             >
-              <Show
-                when={activeView() === "explorer"}
-                fallback={`${activeLabel()} view - placeholder`}
-              >
-                <Explorer />
-              </Show>
+              <Switch fallback={`${activeLabel()} view - placeholder`}>
+                <Match when={activeView() === "explorer"}>
+                  <Explorer />
+                </Match>
+                <Match when={activeView() === "search"}>
+                  <Search />
+                </Match>
+              </Switch>
             </div>
           </aside>
         </Show>

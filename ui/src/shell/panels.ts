@@ -15,8 +15,10 @@ import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
 import {
   documents,
   openDocument,
+  registerEditorView,
   resolvePanelDocument,
   tabTitle,
+  unregisterEditorView,
   type EditorPanelParams,
 } from "../services/editor";
 
@@ -51,6 +53,7 @@ class PlaceholderPanel implements IContentRenderer {
 class EditorPanel implements IContentRenderer {
   private readonly root: HTMLElement;
   private view: EditorView | null = null;
+  private docId: string | null = null;
 
   constructor() {
     this.root = document.createElement("div");
@@ -65,6 +68,7 @@ class EditorPanel implements IContentRenderer {
     const panelParams = readEditorParams(params);
     const doc = resolvePanelDocument(params.api.id, panelParams);
     const panelApi = params.api;
+    this.docId = doc.id;
     this.view = createEditorView(this.root, doc, {
       onChange: (content) => {
         documents.updateContent(doc.id, content);
@@ -72,9 +76,15 @@ class EditorPanel implements IContentRenderer {
         panelApi.setTitle(tabTitle(doc.id));
       },
     });
+    // Publish the live view so a search result can scroll it into position.
+    registerEditorView(doc.id, this.view);
   }
 
   dispose(): void {
+    if (this.docId) {
+      unregisterEditorView(this.docId);
+      this.docId = null;
+    }
     this.view?.destroy();
     this.view = null;
   }

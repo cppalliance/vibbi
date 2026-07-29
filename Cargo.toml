@@ -20,6 +20,12 @@ thiserror = "2"
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
 notify = "8"
+# ripgrep library crates for the global-search engine: a gitignore-aware
+# parallel walk (`ignore`), the searcher and its regex matcher (`grep`), and
+# `regex` for escaping a literal query into a pattern.
+ignore = "0.4"
+grep = "0.3"
+regex = "1"
 tauri-plugin-dialog = "2"
 tauri = { version = "2" }
 tauri-build = { version = "2" }

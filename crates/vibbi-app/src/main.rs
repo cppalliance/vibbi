@@ -16,6 +16,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use vibbi_core::AppInfo;
+use vibbi_fs::search::{SearchOptions, SearchResults};
 use vibbi_fs::watcher::{ChangeEvent, RootWatcher};
 use vibbi_fs::workspace::{self, DirEntry, Workspace, WorkspaceRoot};
 
@@ -176,6 +177,32 @@ fn write_file(state: State<'_, AppState>, path: String, contents: String) -> Res
         .map_err(|e| e.to_string())
 }
 
+/// Searches `query` across every permitted workspace root.
+///
+/// The current root set is cloned and the lock released before the search runs,
+/// so a long search never blocks other filesystem commands. Every path in the
+/// results sits inside a permitted root.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, or if the search fails
+/// (an invalid pattern or glob, or a file that cannot be read).
+#[tauri::command]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the query and options arguments by value"
+)]
+fn search_workspace(
+    state: State<'_, AppState>,
+    query: String,
+    options: SearchOptions,
+) -> Result<SearchResults, String> {
+    let roots = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.root_paths()
+    };
+    vibbi_fs::search::search_paths(&roots, &query, &options).map_err(|e| e.to_string())
+}
+
 /// Opens a folder picker and adds the chosen folder as a workspace root.
 ///
 /// A cancelled picker leaves the workspace unchanged. On success the new root's
@@ -264,7 +291,8 @@ fn run() -> tauri::Result<()> {
             list_dir,
             read_file,
             write_file,
-            add_folder
+            add_folder,
+            search_workspace
         ])
         .run(tauri::generate_context!())
 }

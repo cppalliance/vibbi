@@ -8,8 +8,10 @@
 // Documents are in-memory only this milestone (no filesystem); the built-in
 // samples below give the editor real, highlightable content to open.
 import type { DockviewApi } from "dockview-core";
+import type { EditorView } from "@codemirror/view";
 
 import { DocumentStore, type EditorDocument } from "../editor/documents";
+import { revealPosition } from "../editor/editorView";
 import { detectLanguageId, type LanguageId } from "../editor/language";
 import { getDockApi } from "./dock";
 import { readFile, writeFile } from "./fs";
@@ -17,6 +19,35 @@ import { notifyError, notifyInfo } from "./notifications";
 
 // The single open-document model the whole app shares.
 export const documents = new DocumentStore();
+
+// Live CodeMirror views keyed by document id. The panel renderer registers a
+// view on init and unregisters it on dispose, so this maps a document to the
+// view currently showing it - used to reveal a line/column when opening a
+// search result. It holds only mounted views, so a closed tab leaves no entry.
+const editorViews = new Map<string, EditorView>();
+
+// Records the live view for `docId`. Called by the editor panel on mount.
+export function registerEditorView(docId: string, view: EditorView): void {
+  editorViews.set(docId, view);
+}
+
+// Drops the view for `docId`. Called by the editor panel on teardown.
+export function unregisterEditorView(docId: string): void {
+  editorViews.delete(docId);
+}
+
+// Scrolls the view bound to `docId` to (`line`, `column`) when both are given
+// and the view is mounted. A no-op otherwise (no target, or the view is not
+// live yet), so callers can pass optional coordinates unconditionally.
+function revealInEditor(docId: string, line?: number, column?: number): void {
+  if (line === undefined) {
+    return;
+  }
+  const view = editorViews.get(docId);
+  if (view) {
+    revealPosition(view, line, column ?? 1);
+  }
+}
 
 // Panel id -> document id. A panel and its document share a lifetime; this map
 // lets the tab-event handlers (activate, close) address the right document, and
@@ -172,9 +203,15 @@ function basename(path: string): string {
 
 // Opens the file at `path` in an editor tab with its real content and detected
 // language. If the file is already open, its existing tab is activated instead
-// of opening a duplicate. Returns the document, or undefined when the read
+// of opening a duplicate. When `line` (and optionally `column`, both 1-based)
+// are given, the editor scrolls to that position - the path a search result
+// takes to jump into the file. Returns the document, or undefined when the read
 // fails (a notification is shown in that case).
-export async function openFile(path: string): Promise<EditorDocument | undefined> {
+export async function openFile(
+  path: string,
+  line?: number,
+  column?: number,
+): Promise<EditorDocument | undefined> {
   const existing = documents.findByPath(path);
   if (existing) {
     documents.setActive(existing.id);
@@ -182,16 +219,19 @@ export async function openFile(path: string): Promise<EditorDocument | undefined
     if (panelId) {
       getDockApi()?.getPanel(panelId)?.api.setActive();
     }
+    revealInEditor(existing.id, line, column);
     return existing;
   }
   try {
     const content = await readFile(path);
-    return openDocument({
+    const doc = openDocument({
       title: basename(path),
       path,
       content,
       languageId: detectLanguageId(path),
     });
+    revealInEditor(doc.id, line, column);
+    return doc;
   } catch (err) {
     notifyError(`Failed to open ${basename(path)}`);
     console.warn("read_file failed", path, err);

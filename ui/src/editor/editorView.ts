@@ -115,3 +115,25 @@ export function createEditorView(
     state: EditorState.create({ doc: doc.content, extensions }),
   });
 }
+
+// Moves the cursor to (`line`, `column`) and scrolls it into view, centered.
+// Both are 1-based (as reported by the search engine); they are clamped to the
+// document so an out-of-range position lands on the nearest valid spot. Used to
+// jump to a search result when its file is opened or re-focused.
+export function revealPosition(
+  view: EditorView,
+  line: number,
+  column: number,
+): void {
+  const { doc } = view.state;
+  const targetLine = Math.min(Math.max(line, 1), doc.lines);
+  const lineInfo = doc.line(targetLine);
+  const offset = Math.max(column - 1, 0);
+  const pos = Math.min(lineInfo.from + offset, lineInfo.to);
+  view.dispatch({
+    selection: { anchor: pos },
+    effects: EditorView.scrollIntoView(pos, { y: "center" }),
+    scrollIntoView: true,
+  });
+  view.focus();
+}

@@ -4,9 +4,11 @@
 //!
 //! [`workspace`] holds the security boundary: a [`workspace::Workspace`] is a
 //! set of permitted roots, and every path validated against it before a read,
-//! write, or listing runs. [`watcher`] wraps `notify` to stream change events
+//! write, or listing runs. [`search`] runs a ripgrep-style recursive search
+//! across those same roots. [`watcher`] wraps `notify` to stream change events
 //! per root. [`layout`] persists the opaque Dockview layout.
 
 pub mod layout;
+pub mod search;
 pub mod watcher;
 pub mod workspace;
