@@ -1,0 +1,10 @@
+# Rust build artifacts
+/target/
+
+# Node / frontend
+node_modules/
+dist/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db

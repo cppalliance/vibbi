@@ -1,0 +1,14 @@
+[package]
+name = "vibbi-fs"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Filesystem access, directory listing, and file watching for vibbi."
+
+[dependencies]
+vibbi-core.workspace = true
+
+[lints]
+workspace = true

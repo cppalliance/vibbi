@@ -1,0 +1,25 @@
+[package]
+name = "vibbi-app"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "The vibbi Tauri v2 application binary."
+default-run = "vibbi-app"
+
+[[bin]]
+name = "vibbi-app"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+vibbi-core.workspace = true
+tauri.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
