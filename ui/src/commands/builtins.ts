@@ -8,7 +8,9 @@ import {
   SAMPLE_DOCUMENTS,
   newUntitledDocument,
   openSample,
+  saveActiveDocument,
 } from "../services/editor";
+import { addFolder } from "../services/fs";
 import { showQuickPick } from "../services/quickOpen";
 import { toggleSideBar } from "../services/workbench";
 import { CommandRegistry, type Command } from "./registry";
@@ -64,6 +66,23 @@ export function registerBuiltinCommands(): void {
       keybinding: "Ctrl+N",
       run: () => {
         newUntitledDocument();
+      },
+    },
+    {
+      id: "file.save",
+      title: "Save",
+      category: "File",
+      keybinding: "Ctrl+S",
+      run: () => {
+        void saveActiveDocument();
+      },
+    },
+    {
+      id: "workspace.addFolder",
+      title: "Add Folder to Workspace",
+      category: "Workspace",
+      run: () => {
+        void addFolder();
       },
     },
     {

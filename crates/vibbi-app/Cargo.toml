@@ -19,6 +19,8 @@ tauri-build.workspace = true
 vibbi-core.workspace = true
 vibbi-fs.workspace = true
 tauri.workspace = true
+tauri-plugin-dialog.workspace = true
+tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

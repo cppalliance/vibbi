@@ -9,6 +9,11 @@ description = "Filesystem access, directory listing, and file watching for vibbi
 
 [dependencies]
 vibbi-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+thiserror.workspace = true
+notify.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

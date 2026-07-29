@@ -131,3 +131,55 @@ describe("DocumentStore.updateContent", () => {
     expect(store.updateContent("doc-999", "x")).toBe(false);
   });
 });
+
+describe("DocumentStore.findByPath", () => {
+  it("finds an open file-backed document by its path", () => {
+    const store = new DocumentStore();
+    const doc = store.open({ path: "C:/proj/src/lib.rs", content: "fn main() {}" });
+    expect(store.findByPath("C:/proj/src/lib.rs")).toBe(doc);
+  });
+
+  it("returns undefined when no open document has the path", () => {
+    const store = new DocumentStore();
+    store.open({ content: "untitled buffer" });
+    expect(store.findByPath("C:/proj/missing.rs")).toBeUndefined();
+  });
+});
+
+describe("DocumentStore dirty tracking", () => {
+  it("is not dirty immediately after opening", () => {
+    const store = new DocumentStore();
+    const doc = store.open({ path: "a.txt", content: "hello" });
+    expect(store.isDirty(doc.id)).toBe(false);
+  });
+
+  it("becomes dirty when content diverges from the saved baseline", () => {
+    const store = new DocumentStore();
+    const doc = store.open({ path: "a.txt", content: "hello" });
+    store.updateContent(doc.id, "hello world");
+    expect(store.isDirty(doc.id)).toBe(true);
+  });
+
+  it("clears dirty state on markSaved", () => {
+    const store = new DocumentStore();
+    const doc = store.open({ path: "a.txt", content: "hello" });
+    store.updateContent(doc.id, "changed");
+    expect(store.isDirty(doc.id)).toBe(true);
+    expect(store.markSaved(doc.id)).toBe(true);
+    expect(store.isDirty(doc.id)).toBe(false);
+  });
+
+  it("is not dirty when content is edited back to the saved baseline", () => {
+    const store = new DocumentStore();
+    const doc = store.open({ content: "x" });
+    store.updateContent(doc.id, "y");
+    store.updateContent(doc.id, "x");
+    expect(store.isDirty(doc.id)).toBe(false);
+  });
+
+  it("reports an unknown id as not dirty and markSaved as false", () => {
+    const store = new DocumentStore();
+    expect(store.isDirty("doc-999")).toBe(false);
+    expect(store.markSaved("doc-999")).toBe(false);
+  });
+});

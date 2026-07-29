@@ -16,8 +16,10 @@ import {
 import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
+import Explorer from "../explorer/Explorer";
 import { openContextMenu } from "../services/contextMenu";
-import { newUntitledDocument } from "../services/editor";
+import { newUntitledDocument, saveActiveDocument } from "../services/editor";
+import { addFolder } from "../services/fs";
 import { notifyInfo } from "../services/notifications";
 import { showQuickInput } from "../services/quickOpen";
 import { activeView, showView, sideBarOpen, toggleSideBar } from "../services/workbench";
@@ -65,20 +67,23 @@ export default function Shell() {
       } else if (ctrl && !event.shiftKey && (event.key === "N" || event.key === "n")) {
         event.preventDefault();
         newUntitledDocument();
+      } else if (ctrl && !event.shiftKey && (event.key === "S" || event.key === "s")) {
+        event.preventDefault();
+        void saveActiveDocument();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     onCleanup(() => window.removeEventListener("keydown", onKeyDown));
   });
 
-  // A sample context menu on the Explorer placeholder, demonstrating the
-  // primitive with a couple of working items (one uses the quick-input prompt).
+  // A context menu on the side bar. For the Explorer it offers adding a folder
+  // to the workspace; the collapse item works from any view.
   const onSideBarContextMenu = (event: MouseEvent) => {
     openContextMenu(event, [
       {
-        id: "explorer.reveal",
-        label: "Reveal in Explorer",
-        run: () => notifyInfo("Reveal is a placeholder"),
+        id: "explorer.addFolder",
+        label: "Add Folder to Workspace...",
+        run: () => void addFolder(),
       },
       {
         id: "explorer.newFile",
@@ -148,7 +153,12 @@ export default function Shell() {
               class="vibbi-sidebar-body"
               onContextMenu={onSideBarContextMenu}
             >
-              {activeLabel()} view - placeholder (right-click me)
+              <Show
+                when={activeView() === "explorer"}
+                fallback={`${activeLabel()} view - placeholder`}
+              >
+                <Explorer />
+              </Show>
             </div>
           </aside>
         </Show>

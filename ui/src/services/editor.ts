@@ -10,8 +10,10 @@
 import type { DockviewApi } from "dockview-core";
 
 import { DocumentStore, type EditorDocument } from "../editor/documents";
-import type { LanguageId } from "../editor/language";
+import { detectLanguageId, type LanguageId } from "../editor/language";
 import { getDockApi } from "./dock";
+import { readFile, writeFile } from "./fs";
+import { notifyError, notifyInfo } from "./notifications";
 
 // The single open-document model the whole app shares.
 export const documents = new DocumentStore();
@@ -123,6 +125,103 @@ function firstEditorPanelId(api: DockviewApi): string | undefined {
     }
   }
   return undefined;
+}
+
+// The panel id currently bound to `docId`, or undefined when none is. The
+// reverse of `panelToDoc`, used to retitle or activate a document's tab.
+function panelIdForDoc(docId: string): string | undefined {
+  for (const [panelId, boundDocId] of panelToDoc) {
+    if (boundDocId === docId) {
+      return panelId;
+    }
+  }
+  return undefined;
+}
+
+// The tab title for a document: its title, prefixed with a bullet when the
+// document has unsaved edits. This is the single place the dirty indicator is
+// composed, so tabs and any future title consumer agree.
+export function tabTitle(docId: string): string {
+  const doc = documents.get(docId);
+  if (!doc) {
+    return "";
+  }
+  return documents.isDirty(docId) ? `\u25CF ${doc.title}` : doc.title;
+}
+
+// Updates a document's Dockview tab title to reflect its current dirty state.
+// A no-op when the dock is not mounted or the document has no open panel.
+export function refreshTabTitle(docId: string): void {
+  const api = getDockApi();
+  if (!api) {
+    return;
+  }
+  const panelId = panelIdForDoc(docId);
+  if (!panelId) {
+    return;
+  }
+  api.getPanel(panelId)?.api.setTitle(tabTitle(docId));
+}
+
+// The final path component of an absolute path (Windows or POSIX separators),
+// used as a file-backed document's tab title.
+function basename(path: string): string {
+  const parts = path.replace(/[\\/]+$/, "").split(/[\\/]/);
+  return parts.at(-1) ?? path;
+}
+
+// Opens the file at `path` in an editor tab with its real content and detected
+// language. If the file is already open, its existing tab is activated instead
+// of opening a duplicate. Returns the document, or undefined when the read
+// fails (a notification is shown in that case).
+export async function openFile(path: string): Promise<EditorDocument | undefined> {
+  const existing = documents.findByPath(path);
+  if (existing) {
+    documents.setActive(existing.id);
+    const panelId = panelIdForDoc(existing.id);
+    if (panelId) {
+      getDockApi()?.getPanel(panelId)?.api.setActive();
+    }
+    return existing;
+  }
+  try {
+    const content = await readFile(path);
+    return openDocument({
+      title: basename(path),
+      path,
+      content,
+      languageId: detectLanguageId(path),
+    });
+  } catch (err) {
+    notifyError(`Failed to open ${basename(path)}`);
+    console.warn("read_file failed", path, err);
+    return undefined;
+  }
+}
+
+// Saves the active document to disk via `write_file`, then clears its dirty
+// state and refreshes its tab title. An untitled (pathless) document cannot be
+// saved this milestone (Save As is out of scope), so it is reported and
+// skipped. Returns whether a save was performed.
+export async function saveActiveDocument(): Promise<boolean> {
+  const doc = documents.active();
+  if (!doc) {
+    return false;
+  }
+  if (!doc.path) {
+    notifyInfo("Cannot save an untitled buffer yet");
+    return false;
+  }
+  try {
+    await writeFile(doc.path, doc.content);
+    documents.markSaved(doc.id);
+    refreshTabTitle(doc.id);
+    return true;
+  } catch (err) {
+    notifyError(`Failed to save ${doc.title}`);
+    console.warn("write_file failed", doc.path, err);
+    return false;
+  }
 }
 
 // A built-in sample buffer, opened as an untitled document for demonstration

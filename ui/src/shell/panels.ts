@@ -16,6 +16,7 @@ import {
   documents,
   openDocument,
   resolvePanelDocument,
+  tabTitle,
   type EditorPanelParams,
 } from "../services/editor";
 
@@ -63,8 +64,13 @@ class EditorPanel implements IContentRenderer {
   init(params: GroupPanelPartInitParameters): void {
     const panelParams = readEditorParams(params);
     const doc = resolvePanelDocument(params.api.id, panelParams);
+    const panelApi = params.api;
     this.view = createEditorView(this.root, doc, {
-      onChange: (content) => documents.updateContent(doc.id, content),
+      onChange: (content) => {
+        documents.updateContent(doc.id, content);
+        // Reflect the dirty state in the tab title as the user types.
+        panelApi.setTitle(tabTitle(doc.id));
+      },
     });
   }
 

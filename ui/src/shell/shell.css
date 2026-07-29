@@ -114,8 +114,72 @@ body,
 }
 
 .vibbi-sidebar-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 8px 16px;
   color: var(--vibbi-fg-dim);
+  overflow: auto;
+}
+
+/* Explorer tree. Rows are full-bleed buttons; per-depth indentation is applied
+   inline by the tree so nesting reads at a glance. The side-bar body pads the
+   placeholder text, so the explorer cancels that horizontal padding to reach
+   the edges. */
+.vibbi-explorer {
+  margin: -8px -16px;
+}
+
+.vibbi-explorer-empty {
+  padding: 8px 16px;
+  color: var(--vibbi-fg-dim);
+}
+
+.vibbi-explorer-add {
+  margin-top: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  background: #0e639c;
+  border: none;
+  border-radius: 3px;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.vibbi-explorer-add:hover {
+  background: #1177bb;
+}
+
+.vibbi-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 2px 8px;
+  background: transparent;
+  border: none;
+  color: var(--vibbi-fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vibbi-tree-row:hover {
+  background: #2a2d2e;
+}
+
+.vibbi-tree-twisty {
+  display: inline-block;
+  width: 12px;
+  flex: 0 0 auto;
+  color: var(--vibbi-fg-dim);
+  font-size: 10px;
+}
+
+.vibbi-tree-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Center dock */

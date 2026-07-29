@@ -6,9 +6,10 @@
 // close semantics) unit testable without a browser, and gives the editor one
 // source of truth for "what is open" that survives view teardown.
 //
-// Filesystem open/save is a later milestone; every document here is either an
-// in-memory untitled buffer or a built-in sample, so `path` is optional and
-// content lives only in memory.
+// A document is either backed by a file (its `path` is set, and it round-trips
+// to disk through the editor service) or an in-memory untitled buffer. The
+// store tracks a saved baseline per document so callers can render a dirty
+// indicator; it does no IO itself, keeping the model view-free and testable.
 import { DEFAULT_LANGUAGE, detectLanguageId, type LanguageId } from "./language";
 
 // One open document. `id` is the stable handle a tab and a CodeMirror view key
@@ -38,6 +39,10 @@ export interface OpenDocumentInput {
 // any view, so it can be driven and asserted on in isolation.
 export class DocumentStore {
   private readonly docs = new Map<string, EditorDocument>();
+  // The last-persisted content per document id. A document is "dirty" when its
+  // live content differs from this. An in-memory buffer with no file records
+  // its content at open time, so a freshly opened file is never dirty.
+  private readonly saved = new Map<string, string>();
   private readonly order: string[] = [];
   private activeDocId: string | null = null;
   private idSeq = 0;
@@ -60,9 +65,22 @@ export class DocumentStore {
       content: input.content ?? "",
     };
     this.docs.set(id, doc);
+    this.saved.set(id, doc.content);
     this.order.push(id);
     this.activeDocId = id;
     return doc;
+  }
+
+  // The first open document backed by `path`, or undefined when none is. Lets a
+  // caller focus an already-open file instead of opening a duplicate tab.
+  findByPath(path: string): EditorDocument | undefined {
+    for (const id of this.order) {
+      const doc = this.docs.get(id);
+      if (doc?.path === path) {
+        return doc;
+      }
+    }
+    return undefined;
   }
 
   // Looks up an open document by id, or undefined when none is open with it.
@@ -92,6 +110,7 @@ export class DocumentStore {
     if (!this.docs.delete(id)) {
       return false;
     }
+    this.saved.delete(id);
     const at = this.order.indexOf(id);
     if (at >= 0) {
       this.order.splice(at, 1);
@@ -130,6 +149,28 @@ export class DocumentStore {
       return false;
     }
     doc.content = content;
+    return true;
+  }
+
+  // Whether the document's live content differs from what was last saved. An
+  // unknown id is not dirty.
+  isDirty(id: string): boolean {
+    const doc = this.docs.get(id);
+    if (!doc) {
+      return false;
+    }
+    return doc.content !== this.saved.get(id);
+  }
+
+  // Records the document's current content as the saved baseline, clearing its
+  // dirty state. Called after a successful write to disk. Returns whether the
+  // document exists.
+  markSaved(id: string): boolean {
+    const doc = this.docs.get(id);
+    if (!doc) {
+      return false;
+    }
+    this.saved.set(id, doc.content);
     return true;
   }
 
