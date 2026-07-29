@@ -4,6 +4,11 @@
 // user-facing actions here.
 import { notifyInfo } from "../services/notifications";
 import { resetLayout, focusPanel } from "../services/dock";
+import {
+  SAMPLE_DOCUMENTS,
+  newUntitledDocument,
+  openSample,
+} from "../services/editor";
 import { showQuickPick } from "../services/quickOpen";
 import { toggleSideBar } from "../services/workbench";
 import { CommandRegistry, type Command } from "./registry";
@@ -28,19 +33,19 @@ export function openCommandPalette(): void {
   });
 }
 
-// Opens the Ctrl+P quick-open switcher. Seeded with a placeholder list; real
-// file open arrives in the filesystem milestone.
+// Opens the Ctrl+P quick-open switcher. Until real files can be read from disk
+// (a later milestone), the list is the built-in sample buffers; accepting one
+// opens it as an editor tab.
 export function openQuickOpen(): void {
   showQuickPick({
-    placeholder: "Go to file (placeholder)",
-    items: [
-      { id: "readme", label: "README.md", description: "workspace root" },
-      { id: "cargo", label: "Cargo.toml", description: "workspace root" },
-      { id: "shell", label: "Shell.tsx", description: "ui/src/shell" },
-      { id: "panels", label: "panels.ts", description: "ui/src/shell" },
-    ],
+    placeholder: "Go to file (built-in samples)",
+    items: Object.entries(SAMPLE_DOCUMENTS).map(([id, sample]) => ({
+      id,
+      label: sample.title,
+      description: "sample buffer",
+    })),
     onAccept: (item) => {
-      notifyInfo(`Quick open is a placeholder - would open ${item.label}`);
+      openSample(item.id);
     },
   });
 }
@@ -52,6 +57,15 @@ export function registerBuiltinCommands(): void {
     return;
   }
   const list: Command[] = [
+    {
+      id: "file.new",
+      title: "New File",
+      category: "File",
+      keybinding: "Ctrl+N",
+      run: () => {
+        newUntitledDocument();
+      },
+    },
     {
       id: "view.toggleSideBar",
       title: "Toggle Primary Side Bar",

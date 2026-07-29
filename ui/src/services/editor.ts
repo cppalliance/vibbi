@@ -1,0 +1,217 @@
+// The editor service: the bridge between the pure document model and the
+// Dockview editor area. Opening a document mints a model entry (in the shared
+// `DocumentStore`) and an editor tab bound to it; the tab's CodeMirror view is
+// built by the panel renderer (see shell/panels.ts). This service owns the
+// model-to-panel mapping and keeps the model's active/close state in step with
+// Dockview's own tab events, so there is one source of truth for what is open.
+//
+// Documents are in-memory only this milestone (no filesystem); the built-in
+// samples below give the editor real, highlightable content to open.
+import type { DockviewApi } from "dockview-core";
+
+import { DocumentStore, type EditorDocument } from "../editor/documents";
+import type { LanguageId } from "../editor/language";
+import { getDockApi } from "./dock";
+
+// The single open-document model the whole app shares.
+export const documents = new DocumentStore();
+
+// Panel id -> document id. A panel and its document share a lifetime; this map
+// lets the tab-event handlers (activate, close) address the right document, and
+// is rebound when a restored panel adopts a fresh document (see below).
+const panelToDoc = new Map<string, string>();
+
+// The params Dockview persists for an editor panel. `docId` binds it to a model
+// entry at runtime; `languageId` and `title` let a restored panel (after a
+// reload, when the in-memory model is empty) recreate an equivalent document.
+export interface EditorPanelParams {
+  readonly docId: string;
+  readonly languageId: LanguageId;
+  readonly title: string;
+}
+
+// The prefix that marks a Dockview panel as an editor tab (as opposed to the
+// terminal/problems/output placeholders).
+const EDITOR_PANEL_PREFIX = "editor:";
+
+// Opens a document as a new editor tab and returns the model entry. The tab is
+// docked into the existing editor group when one is open, else it starts a new
+// group in the center. No-op-safe: without a mounted dock it still updates the
+// model and returns the document (used in tests and non-Tauri previews).
+export function openDocument(
+  input: Parameters<DocumentStore["open"]>[0] = {},
+): EditorDocument {
+  const doc = documents.open(input);
+  const api = getDockApi();
+  if (!api) {
+    return doc;
+  }
+  const panelId = `${EDITOR_PANEL_PREFIX}${doc.id}`;
+  panelToDoc.set(panelId, doc.id);
+  const params: EditorPanelParams = {
+    docId: doc.id,
+    languageId: doc.languageId,
+    title: doc.title,
+  };
+  const reference = firstEditorPanelId(api);
+  api.addPanel({
+    id: panelId,
+    component: "editor",
+    title: doc.title,
+    params: { ...params },
+    position: reference
+      ? { referencePanel: reference, direction: "within" }
+      : undefined,
+  });
+  return doc;
+}
+
+// Resolves the document a panel should show, given the params Dockview restored
+// it with. Returns the live model entry when present; otherwise (a reload left
+// the in-memory model empty) opens a fresh buffer with the persisted title and
+// language and rebinds the panel to it. Called by the panel renderer on init.
+export function resolvePanelDocument(
+  panelId: string,
+  params: EditorPanelParams,
+): EditorDocument {
+  const existing = documents.get(params.docId);
+  if (existing) {
+    panelToDoc.set(panelId, existing.id);
+    return existing;
+  }
+  const doc = documents.open({
+    title: params.title,
+    languageId: params.languageId,
+  });
+  panelToDoc.set(panelId, doc.id);
+  return doc;
+}
+
+// Subscribes the model to a dock's tab events so activating a tab activates its
+// document and closing a tab disposes it (the CodeMirror view is destroyed by
+// the panel renderer). Returns a disposer to be called on dock teardown.
+export function attachEditorTracking(api: DockviewApi): () => void {
+  const activeSub = api.onDidActivePanelChange((event) => {
+    const panel = event.panel;
+    if (!panel) {
+      return;
+    }
+    const docId = panelToDoc.get(panel.id);
+    if (docId) {
+      documents.setActive(docId);
+    }
+  });
+  const removeSub = api.onDidRemovePanel((panel) => {
+    const docId = panelToDoc.get(panel.id);
+    if (docId) {
+      documents.close(docId);
+      panelToDoc.delete(panel.id);
+    }
+  });
+  return () => {
+    activeSub.dispose();
+    removeSub.dispose();
+  };
+}
+
+// Any currently open editor panel id, or undefined when none is open. Used to
+// dock a new editor tab into the existing editor group.
+function firstEditorPanelId(api: DockviewApi): string | undefined {
+  for (const panelId of panelToDoc.keys()) {
+    if (api.getPanel(panelId)) {
+      return panelId;
+    }
+  }
+  return undefined;
+}
+
+// A built-in sample buffer, opened as an untitled document for demonstration
+// until real files can be opened from disk in a later milestone.
+export interface SampleDocument {
+  readonly title: string;
+  readonly languageId: LanguageId;
+  readonly content: string;
+}
+
+// The sample buffers offered by the "Go to File" quick-open placeholder, keyed
+// by a stable id. Small on purpose - enough to show highlighting per language.
+export const SAMPLE_DOCUMENTS: Readonly<Record<string, SampleDocument>> = {
+  welcome: {
+    title: "welcome.md",
+    languageId: "markdown",
+    content: [
+      "# Welcome to vibbi",
+      "",
+      "This is an in-memory sample buffer. Real files open from disk in a",
+      "later milestone.",
+      "",
+      "- Syntax highlighting per language",
+      "- `Ctrl+F` for in-editor search",
+      "- Basic autocomplete (keywords + words in the document)",
+      "",
+      "Open more samples from **Go to File** (`Ctrl+P`).",
+      "",
+    ].join("\n"),
+  },
+  main_rs: {
+    title: "main.rs",
+    languageId: "rust",
+    content: [
+      "fn main() {",
+      '    let greeting = "hello from vibbi";',
+      "    for word in greeting.split_whitespace() {",
+      '        println!("{word}");',
+      "    }",
+      "}",
+      "",
+    ].join("\n"),
+  },
+  sample_ts: {
+    title: "sample.ts",
+    languageId: "typescript",
+    content: [
+      "interface Point {",
+      "  x: number;",
+      "  y: number;",
+      "}",
+      "",
+      "function distance(a: Point, b: Point): number {",
+      "  return Math.hypot(a.x - b.x, a.y - b.y);",
+      "}",
+      "",
+      "console.log(distance({ x: 0, y: 0 }, { x: 3, y: 4 }));",
+      "",
+    ].join("\n"),
+  },
+  config_json: {
+    title: "config.json",
+    languageId: "json",
+    content: [
+      "{",
+      '  "name": "vibbi",',
+      '  "version": "0.0.0",',
+      '  "features": ["editor", "docking", "browser"]',
+      "}",
+      "",
+    ].join("\n"),
+  },
+};
+
+// Opens a built-in sample by its key, or a new untitled buffer when the key is
+// unknown. Returns the opened document.
+export function openSample(key: string): EditorDocument {
+  const sample = SAMPLE_DOCUMENTS[key];
+  if (!sample) {
+    return openDocument();
+  }
+  return openDocument({
+    title: sample.title,
+    languageId: sample.languageId,
+    content: sample.content,
+  });
+}
+
+// Opens a fresh untitled document (the "New File" command).
+export function newUntitledDocument(): EditorDocument {
+  return openDocument();
+}

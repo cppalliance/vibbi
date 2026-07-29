@@ -140,6 +140,16 @@ body,
   font-size: 13px;
 }
 
+/* Editor panel: a CodeMirror view fills the whole Dockview panel region. */
+.vibbi-editor-panel {
+  height: 100%;
+  overflow: hidden;
+}
+
+.vibbi-editor-panel .cm-editor {
+  height: 100%;
+}
+
 /* Status bar */
 .vibbi-statusbar {
   display: flex;

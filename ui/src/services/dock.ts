@@ -14,6 +14,12 @@ export function setDockApi(next: DockviewApi | null): void {
   api = next;
 }
 
+// The live Dockview api, or null when the dock is not mounted. Callers that add
+// or address panels (e.g. the editor service) read the handle through this.
+export function getDockApi(): DockviewApi | null {
+  return api;
+}
+
 // Clears the current layout and rebuilds the default arrangement. No-op when the
 // dock is not mounted (e.g. during a unit test or a non-Tauri preview).
 export function resetLayout(): void {

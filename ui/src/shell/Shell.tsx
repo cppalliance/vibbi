@@ -17,6 +17,7 @@ import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import { openContextMenu } from "../services/contextMenu";
+import { newUntitledDocument } from "../services/editor";
 import { notifyInfo } from "../services/notifications";
 import { showQuickInput } from "../services/quickOpen";
 import { activeView, showView, sideBarOpen, toggleSideBar } from "../services/workbench";
@@ -61,6 +62,9 @@ export default function Shell() {
       } else if (ctrl && !event.shiftKey && (event.key === "B" || event.key === "b")) {
         event.preventDefault();
         toggleSideBar();
+      } else if (ctrl && !event.shiftKey && (event.key === "N" || event.key === "n")) {
+        event.preventDefault();
+        newUntitledDocument();
       }
     };
     window.addEventListener("keydown", onKeyDown);

@@ -10,6 +10,7 @@ import "dockview-core/dist/styles/dockview.css";
 import { buildDefaultLayout, createComponent } from "./panels";
 import { loadLayout, saveLayout } from "./layout";
 import { setDockApi } from "../services/dock";
+import { attachEditorTracking } from "../services/editor";
 
 export default function Dock() {
   let host!: HTMLDivElement;
@@ -22,6 +23,9 @@ export default function Dock() {
 
     // Publish the live api so commands (reset layout, focus panel) can act on it.
     setDockApi(api);
+
+    // Keep the document model in step with editor-tab activate/close events.
+    const detachEditors = attachEditorTracking(api);
 
     // Restore the persisted layout, or lay out the defaults on first run.
     void loadLayout().then((serialized) => {
@@ -48,6 +52,7 @@ export default function Dock() {
     onCleanup(() => {
       window.clearTimeout(timer);
       changeSub.dispose();
+      detachEditors();
       setDockApi(null);
       api.dispose();
     });

@@ -1,0 +1,117 @@
+// The CodeMirror view factory: turns an `EditorDocument` into a live
+// `EditorView` mounted in a host element. This is the only editor module that
+// touches the DOM, so it is deliberately kept out of the pure model and
+// detection code (which stay unit testable). The panel renderer calls
+// `createEditorView` on mount and `view.destroy()` on teardown; a view owns no
+// resources beyond its own DOM subtree, so destroying it is a complete cleanup
+// with no listeners or timers left behind.
+import {
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  completionKeymap,
+} from "@codemirror/autocomplete";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+} from "@codemirror/commands";
+import {
+  bracketMatching,
+  foldGutter,
+  foldKeymap,
+  indentOnInput,
+} from "@codemirror/language";
+import { EditorState, type Extension } from "@codemirror/state";
+import { search, searchKeymap } from "@codemirror/search";
+import {
+  EditorView,
+  drawSelection,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  highlightSpecialChars,
+  keymap,
+  lineNumbers,
+  rectangularSelection,
+} from "@codemirror/view";
+
+import { keywordCompletions } from "./completion";
+import type { EditorDocument } from "./documents";
+import { languageExtension } from "./languageSupport";
+import { darkTheme } from "./theme";
+
+// Options for creating a view. `onChange` is called with the new full text
+// whenever the document changes, so the caller can keep its model in step;
+// omit it for a read-only-ish scratch view.
+export interface CreateEditorViewOptions {
+  readonly onChange?: (content: string) => void;
+}
+
+// The editor's baseline extensions, matching a code editor's expected chrome:
+// line numbers, folding, active-line highlight, history, bracket matching and
+// closing, in-file search, autocomplete, and the standard keymaps (including
+// Ctrl+F for search). Language and theme are layered on per document.
+function baseExtensions(): Extension[] {
+  return [
+    lineNumbers(),
+    highlightActiveLineGutter(),
+    highlightSpecialChars(),
+    history(),
+    foldGutter(),
+    drawSelection(),
+    rectangularSelection(),
+    indentOnInput(),
+    bracketMatching(),
+    closeBrackets(),
+    highlightActiveLine(),
+    search({ top: true }),
+    keymap.of([
+      ...closeBracketsKeymap,
+      ...defaultKeymap,
+      ...searchKeymap,
+      ...historyKeymap,
+      ...foldKeymap,
+      ...completionKeymap,
+      indentWithTab,
+    ]),
+    EditorView.lineWrapping,
+  ];
+}
+
+// Creates and mounts an `EditorView` for `doc` inside `parent`. The view is
+// seeded with the document's content and language, themed to match the shell,
+// and given keyword/word autocomplete. Returns the view so the caller owns its
+// lifetime; call `view.destroy()` to dispose it.
+export function createEditorView(
+  parent: HTMLElement,
+  doc: EditorDocument,
+  options: CreateEditorViewOptions = {},
+): EditorView {
+  const extensions: Extension[] = [...baseExtensions(), darkTheme];
+
+  const language = languageExtension(doc.languageId);
+  if (language) {
+    extensions.push(language);
+  }
+
+  extensions.push(
+    autocompletion({ override: [keywordCompletions(doc.languageId)] }),
+  );
+
+  const { onChange } = options;
+  if (onChange) {
+    extensions.push(
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) {
+          onChange(update.state.doc.toString());
+        }
+      }),
+    );
+  }
+
+  return new EditorView({
+    parent,
+    state: EditorState.create({ doc: doc.content, extensions }),
+  });
+}
