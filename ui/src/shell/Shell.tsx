@@ -1,12 +1,25 @@
 // The static app-shell frame. Everything except the center dock is plain Solid
 // chrome: a menu bar, a left activity bar (icon rail), a primary side bar, and
-// a status bar. Only two pieces of state are reactive - which side-bar view is
-// selected, and whether the side bar is visible - so the reactive surface stays
-// deliberately small. The editor area and bottom panel live inside <Dock/>.
-import { For, Show, createSignal } from "solid-js";
+// a status bar. The two pieces of chrome state (selected view, side-bar
+// visibility) live in the workbench service so commands can toggle them too.
+// This component also mounts the interaction surfaces (command palette, quick
+// open, notifications, context menus) and owns the global keybindings.
+import { For, Show, onCleanup, onMount } from "solid-js";
 
 import Dock from "./Dock";
 import "./shell.css";
+import {
+  openCommandPalette,
+  openQuickOpen,
+  registerBuiltinCommands,
+} from "../commands/builtins";
+import { ContextMenu } from "../components/ContextMenu";
+import { Notifications } from "../components/Notifications";
+import { QuickOverlay } from "../components/QuickOverlay";
+import { openContextMenu } from "../services/contextMenu";
+import { notifyInfo } from "../services/notifications";
+import { showQuickInput } from "../services/quickOpen";
+import { activeView, showView, sideBarOpen, toggleSideBar } from "../services/workbench";
 
 // The views the activity bar can select. Only Explorer has real intent for now;
 // the rest are placeholders wired to the same selection mechanism.
@@ -20,21 +33,71 @@ const VIEWS = [
 type ViewId = (typeof VIEWS)[number]["id"];
 
 export default function Shell() {
-  const [activeView, setActiveView] = createSignal<ViewId>("explorer");
-  const [sideBarOpen, setSideBarOpen] = createSignal(true);
+  registerBuiltinCommands();
 
   // Clicking the active view's icon toggles the side bar, matching VS Code.
   const selectView = (id: ViewId) => {
     if (id === activeView() && sideBarOpen()) {
-      setSideBarOpen(false);
+      toggleSideBar();
     } else {
-      setActiveView(id);
-      setSideBarOpen(true);
+      showView(id);
     }
   };
 
   const activeLabel = () =>
     VIEWS.find((v) => v.id === activeView())?.label ?? "";
+
+  // Global keybindings for the interaction surfaces. Kept here so there is one
+  // owner; individual commands still carry their hint for display.
+  onMount(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const ctrl = event.ctrlKey || event.metaKey;
+      if (ctrl && event.shiftKey && (event.key === "P" || event.key === "p")) {
+        event.preventDefault();
+        openCommandPalette();
+      } else if (ctrl && !event.shiftKey && (event.key === "P" || event.key === "p")) {
+        event.preventDefault();
+        openQuickOpen();
+      } else if (ctrl && !event.shiftKey && (event.key === "B" || event.key === "b")) {
+        event.preventDefault();
+        toggleSideBar();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    onCleanup(() => window.removeEventListener("keydown", onKeyDown));
+  });
+
+  // A sample context menu on the Explorer placeholder, demonstrating the
+  // primitive with a couple of working items (one uses the quick-input prompt).
+  const onSideBarContextMenu = (event: MouseEvent) => {
+    openContextMenu(event, [
+      {
+        id: "explorer.reveal",
+        label: "Reveal in Explorer",
+        run: () => notifyInfo("Reveal is a placeholder"),
+      },
+      {
+        id: "explorer.newFile",
+        label: "New File...",
+        run: () => {
+          void showQuickInput({
+            prompt: "Name of the new file",
+            placeholder: "example.txt",
+          }).then((name) => {
+            if (name) {
+              notifyInfo(`Would create ${name}`);
+            }
+          });
+        },
+      },
+      { id: "sep", separator: true },
+      {
+        id: "explorer.collapse",
+        label: "Collapse Side Bar",
+        run: () => toggleSideBar(),
+      },
+    ]);
+  };
 
   return (
     <div class="vibbi-shell">
@@ -43,6 +106,15 @@ export default function Shell() {
         <For each={["File", "Edit", "View", "Go", "Run", "Help"]}>
           {(item) => <span class="vibbi-menubar-item">{item}</span>}
         </For>
+        <span class="vibbi-statusbar-spacer" />
+        <button
+          type="button"
+          class="vibbi-menubar-cmd"
+          title="Show All Commands (Ctrl+Shift+P)"
+          onClick={() => openCommandPalette()}
+        >
+          {"\u2318 Commands"}
+        </button>
       </div>
 
       <div class="vibbi-body">
@@ -68,8 +140,11 @@ export default function Shell() {
         <Show when={sideBarOpen()}>
           <aside class="vibbi-sidebar" aria-label="Primary Side Bar">
             <div class="vibbi-sidebar-header">{activeLabel()}</div>
-            <div class="vibbi-sidebar-body">
-              {activeLabel()} view - placeholder
+            <div
+              class="vibbi-sidebar-body"
+              onContextMenu={onSideBarContextMenu}
+            >
+              {activeLabel()} view - placeholder (right-click me)
             </div>
           </aside>
         </Show>
@@ -86,6 +161,10 @@ export default function Shell() {
         <span>UTF-8</span>
         <span>Rust</span>
       </div>
+
+      <QuickOverlay />
+      <Notifications />
+      <ContextMenu />
     </div>
   );
 }

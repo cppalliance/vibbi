@@ -9,6 +9,7 @@ import "dockview-core/dist/styles/dockview.css";
 
 import { buildDefaultLayout, createComponent } from "./panels";
 import { loadLayout, saveLayout } from "./layout";
+import { setDockApi } from "../services/dock";
 
 export default function Dock() {
   let host!: HTMLDivElement;
@@ -18,6 +19,9 @@ export default function Dock() {
       theme: themeAbyss,
       createComponent,
     });
+
+    // Publish the live api so commands (reset layout, focus panel) can act on it.
+    setDockApi(api);
 
     // Restore the persisted layout, or lay out the defaults on first run.
     void loadLayout().then((serialized) => {
@@ -44,6 +48,7 @@ export default function Dock() {
     onCleanup(() => {
       window.clearTimeout(timer);
       changeSub.dispose();
+      setDockApi(null);
       api.dispose();
     });
   });
