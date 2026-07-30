@@ -52,6 +52,28 @@ const [zoom, setZoomSignal] = createSignal<number>(DEFAULT_ZOOM);
 // The current zoom factor as a reactive accessor.
 export { zoom };
 
+// Imperative listeners notified after the zoom factor is applied to the webview.
+// A zoom change does not alter CSS layout (getBoundingClientRect is unchanged),
+// so nothing in the DOM fires a resize or layout event: consumers that map CSS
+// pixels to window pixels (the embedded browser child webview, which is not
+// itself zoomed) subscribe here to re-align when zoom changes.
+type ZoomListener = (factor: number) => void;
+const zoomListeners = new Set<ZoomListener>();
+
+// Registers a zoom-change listener, returning an unsubscribe function.
+export function onZoomChange(listener: ZoomListener): () => void {
+  zoomListeners.add(listener);
+  return () => {
+    zoomListeners.delete(listener);
+  };
+}
+
+function emitZoomChange(factor: number): void {
+  for (const listener of zoomListeners) {
+    listener(factor);
+  }
+}
+
 // Applies `factor` to the trusted webview. This is the only zoom function that
 // touches Tauri; the pure math above stays testable without a webview. Guarded
 // by the caller (a plain browser preview has no webview backend).
@@ -71,6 +93,7 @@ async function setZoom(factor: number): Promise<void> {
   } catch (err) {
     console.warn("applyZoom failed", err);
   }
+  emitZoomChange(next);
   void updateSettings({ zoom: next });
 }
 
@@ -101,4 +124,5 @@ export async function initZoom(): Promise<void> {
   } catch (err) {
     console.warn("applyZoom failed", err);
   }
+  emitZoomChange(factor);
 }

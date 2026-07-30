@@ -29,6 +29,8 @@ import {
   setBrowserVisible,
   type PanelRect,
 } from "../services/browser";
+import { onZoomChange, zoom } from "../services/zoom";
+import { scaleRect } from "./bounds";
 import { initialNavState, navButtonState, type NavState } from "./navState";
 
 // The panel api handed to a renderer (used for title and visibility signals).
@@ -187,11 +189,20 @@ class BrowserPanel implements IContentRenderer {
     };
     window.addEventListener("resize", onWindowResize);
 
+    // A UI zoom change rescales the main webview but not this child webview, and
+    // it fires no resize or layout event, so realign explicitly when zoom moves.
+    const unsubscribeZoom = onZoomChange(() => {
+      if (this.visible) {
+        this.syncBounds();
+      }
+    });
+
     this.disposers.push(
       () => visibilitySub.dispose(),
       () => activeSub.dispose(),
       () => layoutSub.dispose(),
       () => window.removeEventListener("resize", onWindowResize),
+      unsubscribeZoom,
     );
 
     // The host has no measured size until the first layout pass; sync once it
@@ -220,17 +231,15 @@ class BrowserPanel implements IContentRenderer {
     }
   }
 
-  // The host's rectangle in the main webview's logical-pixel space. Because the
-  // main webview fills the window from its origin, CSS pixels here map directly
-  // to logical pixels in the window.
+  // The host's rectangle in the window's logical-pixel space. getBoundingClientRect
+  // returns CSS pixels in the main webview's layout, which the webview zoom factor
+  // scales into the window: a UI zoom of z renders a CSS coordinate c at window
+  // pixel c * z. The embedded browser child webview is positioned in window logical
+  // pixels and is not itself zoomed, so the CSS rect is multiplied by the current
+  // zoom to keep it aligned under any zoom level.
   private currentRect(): PanelRect {
     const bounds = this.host.getBoundingClientRect();
-    return {
-      x: bounds.left,
-      y: bounds.top,
-      width: Math.max(1, bounds.width),
-      height: Math.max(1, bounds.height),
-    };
+    return scaleRect(bounds.left, bounds.top, bounds.width, bounds.height, zoom());
   }
 
   private syncBounds(): void {

@@ -20,6 +20,7 @@ import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import Explorer from "../explorer/Explorer";
 import Search from "../search/Search";
+import { openBrowserPanel } from "../services/browser";
 import { openChatPanel } from "../services/chat";
 import { openContextMenu } from "../services/contextMenu";
 import { newUntitledDocument, saveActiveDocument } from "../services/editor";
@@ -161,6 +162,19 @@ export default function Shell() {
               </button>
             )}
           </For>
+          <button
+            type="button"
+            class="vibbi-activitybar-btn"
+            title="Browser"
+            aria-label="Browser"
+            onClick={() => {
+              if (openBrowserPanel() === null) {
+                notifyInfo("Cannot open a browser panel right now");
+              }
+            }}
+          >
+            <i class="codicon codicon-globe" aria-hidden="true" />
+          </button>
           <button
             type="button"
             class="vibbi-activitybar-btn"
