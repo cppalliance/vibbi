@@ -84,17 +84,3 @@ export function editorGroupTarget(api: DockviewApi): EditorGroupTarget {
   }));
   return chooseEditorGroupTarget(snapshot);
 }
-
-// Removes every editor panel from a freshly restored layout. Editor document
-// CONTENT is not persisted (only the layout is), so a restored editor tab has
-// no backing buffer and would render as an empty ghost. Dropping them keeps the
-// restore clean; reopening files with their content is a deferred feature. The
-// tab-remove tracking (attachEditorTracking) disposes each dropped panel's
-// placeholder document. Snapshots the panel list first so removal does not
-// disturb the iteration.
-export function dropRestoredEditorPanels(api: DockviewApi): void {
-  const editors = api.panels.filter((panel) => isEditorPanelId(panel.id));
-  for (const panel of editors) {
-    api.removePanel(panel);
-  }
-}

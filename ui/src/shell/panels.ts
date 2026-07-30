@@ -91,10 +91,10 @@ class EditorPanel implements IContentRenderer {
 }
 
 // Reads an editor panel's params, tolerating a restored panel whose params are
-// incomplete by filling a fresh doc id and sensible defaults.
+// incomplete by filling sensible defaults. The live document binding is keyed
+// off the panel id, so no doc id is read here (see resolvePanelDocument).
 function readEditorParams(params: GroupPanelPartInitParameters): EditorPanelParams {
   const raw = params.params ?? {};
-  const docId = typeof raw["docId"] === "string" ? (raw["docId"] as string) : "";
   const languageId =
     typeof raw["languageId"] === "string"
       ? (raw["languageId"] as LanguageId)
@@ -103,7 +103,8 @@ function readEditorParams(params: GroupPanelPartInitParameters): EditorPanelPara
     typeof raw["title"] === "string"
       ? (raw["title"] as string)
       : params.api.title ?? params.api.id;
-  return { docId, languageId, title };
+  const path = typeof raw["path"] === "string" ? (raw["path"] as string) : undefined;
+  return { languageId, title, path };
 }
 
 // A renderer that defers its real module until the panel is first created, so

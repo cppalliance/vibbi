@@ -15,6 +15,7 @@ import { revealPosition } from "../editor/editorView";
 import { detectLanguageId, type LanguageId } from "../editor/language";
 import { getDockApi } from "./dock";
 import { editorGroupTarget } from "./editorGroup";
+import { restoredEditorContent } from "./editorRestore";
 import { readFile, writeFile } from "./fs";
 import { notifyError, notifyInfo } from "./notifications";
 import { EDITOR_PANEL_PREFIX, isEditorPanelId } from "./panelKind";
@@ -57,13 +58,17 @@ function revealInEditor(docId: string, line?: number, column?: number): void {
 // is rebound when a restored panel adopts a fresh document (see below).
 const panelToDoc = new Map<string, string>();
 
-// The params Dockview persists for an editor panel. `docId` binds it to a model
-// entry at runtime; `languageId` and `title` let a restored panel (after a
-// reload, when the in-memory model is empty) recreate an equivalent document.
+// The params Dockview persists for an editor panel. `languageId` and `title`
+// let a restored panel (after a reload, when the in-memory model is empty)
+// recreate an equivalent document; the live model binding is keyed off the
+// panel id (see resolvePanelDocument), not a persisted doc id. `path` is present
+// only for a file-backed tab and is what session restore re-reads from disk to
+// bring the tab back with its content (see services/editorRestore.ts); untitled
+// buffers persist no path and are not restored.
 export interface EditorPanelParams {
-  readonly docId: string;
   readonly languageId: LanguageId;
   readonly title: string;
+  readonly path?: string;
 }
 
 // Opens a document as a new editor tab and returns the model entry. The tab
@@ -84,9 +89,11 @@ export function openDocument(
   const panelId = `${EDITOR_PANEL_PREFIX}${doc.id}`;
   panelToDoc.set(panelId, doc.id);
   const params: EditorPanelParams = {
-    docId: doc.id,
     languageId: doc.languageId,
     title: doc.title,
+    // Persist the file path (when file-backed) so session restore can re-read
+    // the content on the next launch; undefined for an untitled buffer.
+    path: doc.path,
   };
   api.addPanel({
     id: panelId,
@@ -99,21 +106,32 @@ export function openDocument(
 }
 
 // Resolves the document a panel should show, given the params Dockview restored
-// it with. Returns the live model entry when present; otherwise (a reload left
-// the in-memory model empty) opens a fresh buffer with the persisted title and
-// language and rebinds the panel to it. Called by the panel renderer on init.
+// it with. Reuse is keyed off the STABLE panel id, not the persisted
+// `params.docId`: `openDocument` binds `panelToDoc` before the renderer mounts,
+// so a live panel returns its already-bound document. A restored panel (after a
+// reload, when the model is empty and its cross-session docId could otherwise
+// collide with a freshly minted id) instead opens a fresh buffer with the
+// persisted title, language, and path and binds it by panel id. For a
+// file-backed panel whose content session restore already re-read from disk
+// (see editorRestore.ts), the buffer opens with that content; an untitled or
+// unreadable panel opens empty and is dropped by the restore reconcile. Called
+// by the panel renderer on init.
 export function resolvePanelDocument(
   panelId: string,
   params: EditorPanelParams,
 ): EditorDocument {
-  const existing = documents.get(params.docId);
-  if (existing) {
-    panelToDoc.set(panelId, existing.id);
-    return existing;
+  const boundId = panelToDoc.get(panelId);
+  if (boundId) {
+    const existing = documents.get(boundId);
+    if (existing) {
+      return existing;
+    }
   }
   const doc = documents.open({
     title: params.title,
     languageId: params.languageId,
+    path: params.path,
+    content: restoredEditorContent(panelId),
   });
   panelToDoc.set(panelId, doc.id);
   return doc;

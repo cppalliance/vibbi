@@ -20,7 +20,11 @@ import {
 import { lockChatGroups } from "../services/chat";
 import { setDockApi } from "../services/dock";
 import { attachEditorTracking } from "../services/editor";
-import { dropRestoredEditorPanels } from "../services/editorGroup";
+import {
+  clearEditorRestore,
+  dropUnrestoredEditorPanels,
+  prepareEditorRestore,
+} from "../services/editorRestore";
 import { lockTerminalGroups } from "../services/terminal";
 
 export default function Dock(): JSX.Element {
@@ -44,17 +48,22 @@ export default function Dock(): JSX.Element {
     const detachEditors = attachEditorTracking(api);
 
     // Restore the persisted layout, or lay out the defaults on first run.
-    void loadLayout().then((serialized) => {
+    void loadLayout().then(async (serialized) => {
       if (serialized) {
         try {
+          // Re-read every file-backed editor tab from disk BEFORE fromJSON, so
+          // each restored editor panel resolves with its content already in hand
+          // (no empty flash). Untitled or unreadable tabs read nothing here and
+          // are dropped just below.
+          await prepareEditorRestore(serialized);
           api.fromJSON(serialized);
-          // Editor document CONTENT is not persisted (only the layout is), so a
-          // restored editor tab has no backing buffer and would show as an empty
-          // ghost. Drop persisted editor panels; the user reopens files fresh
-          // (reopening with content is a deferred feature). Done before the side
-          // bar reconcile so a layout of only editors still ends up with the
-          // side bar.
-          dropRestoredEditorPanels(api);
+          // Drop the restored editor panels whose file did not read back
+          // (untitled buffers, or files since moved/deleted); the file-backed
+          // ones were hydrated with their content by resolvePanelDocument. This
+          // is what keeps an empty ghost tab from ever reappearing. Done before
+          // the side bar reconcile so a layout of only editors still ends up
+          // with the side bar.
+          dropUnrestoredEditorPanels(api);
           // A layout persisted before the side bar was dockable has no
           // "sidebar" panel; add it back (fromJSON is synchronous, so the tree
           // is queryable immediately) so a returning user keeps their editors,
@@ -77,6 +86,10 @@ export default function Dock(): JSX.Element {
         } catch (err) {
           console.warn("failed to restore layout; using defaults", err);
           api.clear();
+        } finally {
+          // Release the re-read file contents whether restore succeeded or
+          // threw, so a later reset or re-restore starts from a clean cache.
+          clearEditorRestore();
         }
       }
       buildDefaultLayout(api);
