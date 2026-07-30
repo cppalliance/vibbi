@@ -4,6 +4,7 @@
 // throwing - except `sendChat`, whose backend rejection (e.g. a missing API
 // key) is a real error the panel must surface, so it is reported, not swallowed.
 import { type UnlistenFn } from "@tauri-apps/api/event";
+import type { DockviewApi } from "dockview-core";
 
 import { commands, events, type ChatConfig, type ChatDelta, type ChatMessage } from "../bindings";
 import { getDockApi } from "./dock";
@@ -100,24 +101,92 @@ export async function subscribeChatDelta(
   }
 }
 
-// Opens the chat panel docked on the right (a secondary side bar), or reveals it
-// if already open. Returns its panel id, or null when the dock is not mounted.
+// The Dockview component every chat tab renders with. The component name is
+// shared; only the panel IDS differ (`chat-<n>`), so one registered renderer
+// backs every conversation tab.
+const CHAT_COMPONENT = "chat";
+// Prefix marking a panel id as a chat tab, so the chat group's tabs can be
+// enumerated from `api.panels` by id.
+const CHAT_ID_PREFIX = "chat-";
+
+// The next unused chat panel id given every existing panel id. Pure so a chat
+// restored from the persisted layout is counted and never reissued: the new id
+// is `chat-<max(existing chat-<k>) + 1>`, starting at `chat-1`. The legacy
+// singleton id `"chat"` (from before multi-tab) counts as number 0, so the
+// first new tab after a restore becomes `chat-1`. Non-chat ids are ignored.
+export function nextChatId(existingIds: string[]): string {
+  let max = 0;
+  for (const id of existingIds) {
+    if (id === "chat") {
+      continue;
+    }
+    if (!id.startsWith(CHAT_ID_PREFIX)) {
+      continue;
+    }
+    const n = Number(id.slice(CHAT_ID_PREFIX.length));
+    if (Number.isInteger(n) && n > max) {
+      max = n;
+    }
+  }
+  return `${CHAT_ID_PREFIX}${max + 1}`;
+}
+
+// The ids of the panels that are chat tabs, in dock order.
+function chatPanelIds(api: DockviewApi): string[] {
+  return api.panels.map((panel) => panel.id).filter((id) => id.startsWith(CHAT_ID_PREFIX));
+}
+
+// Opens the chat group docked on the right, or reveals it if already open.
+// Reveal focuses the most-recently-active chat tab (the dock's active panel when
+// it is a chat, else the first chat tab). The first-ever open creates the group
+// with `chat-1` docked right at 360px. Returns the focused/created panel id, or
+// null when the dock is not mounted.
 export function openChatPanel(): string | null {
   const api = getDockApi();
   if (!api) {
     return null;
   }
-  const existing = api.getPanel("chat");
-  if (existing) {
-    existing.api.setActive();
-    return "chat";
+  const chatIds = chatPanelIds(api);
+  if (chatIds.length > 0) {
+    const active = api.activePanel;
+    const targetId =
+      active && chatIds.includes(active.id) ? active.id : (chatIds[0] as string);
+    api.getPanel(targetId)?.api.setActive();
+    return targetId;
   }
+  const id = nextChatId([]);
   const panel = api.addPanel({
-    id: "chat",
-    component: "chat",
+    id,
+    component: CHAT_COMPONENT,
     title: "Chat",
+    initialWidth: 360,
     position: { direction: "right" },
   });
   panel.api.setActive();
-  return "chat";
+  return id;
+}
+
+// Always adds a NEW chat conversation as a tab in the chat group and activates
+// it. When no chat group exists yet it behaves like the create path in
+// `openChatPanel` (docks the first chat right at 360px). The id is allocated
+// from the max existing `chat-<n>` so a restored tab is never collided with.
+// Returns the new panel id, or null when the dock is not mounted.
+export function newChatPanel(): string | null {
+  const api = getDockApi();
+  if (!api) {
+    return null;
+  }
+  const chatIds = chatPanelIds(api);
+  const id = nextChatId(api.panels.map((panel) => panel.id));
+  const referenceId = chatIds[0];
+  const panel = api.addPanel({
+    id,
+    component: CHAT_COMPONENT,
+    title: "Chat",
+    ...(referenceId !== undefined
+      ? { position: { referencePanel: referenceId, direction: "within" } }
+      : { initialWidth: 360, position: { direction: "right" } }),
+  });
+  panel.api.setActive();
+  return id;
 }

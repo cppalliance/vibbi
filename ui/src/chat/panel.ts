@@ -59,7 +59,9 @@ class ChatPanel implements IContentRenderer {
   private readonly modelSelect: HTMLSelectElement;
 
   private state: ConversationState = emptyConversation;
-  private readonly conversationId = DEFAULT_CONVERSATION_ID;
+  // Derived from the Dockview panel id in `init`, so each chat tab is its own
+  // conversation and streaming deltas (filtered by this id) never cross wires.
+  private conversationId = DEFAULT_CONVERSATION_ID;
 
   // The live bubble element per message id, so a streaming turn is updated in
   // place rather than rebuilding the whole transcript on every delta.
@@ -178,7 +180,10 @@ class ChatPanel implements IContentRenderer {
     return this.root;
   }
 
-  init(_params: GroupPanelPartInitParameters): void {
+  init(params: GroupPanelPartInitParameters): void {
+    // The panel id keys this conversation; fall back to the default only if the
+    // dock somehow handed us an empty id.
+    this.conversationId = params.api.id || DEFAULT_CONVERSATION_ID;
     // Subscribe before anything can send, and route deltas into the state.
     void subscribeChatDelta(this.conversationId, (delta) => {
       this.setState(applyDelta(this.state, delta));

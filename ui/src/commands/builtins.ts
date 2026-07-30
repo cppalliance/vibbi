@@ -4,6 +4,7 @@
 // user-facing actions here.
 import { commands as ipc } from "../bindings";
 import { openBrowserPanel } from "../services/browser";
+import { newChatPanel } from "../services/chat";
 import { notifyInfo } from "../services/notifications";
 import { resetLayout, focusPanel } from "../services/dock";
 import {
@@ -169,6 +170,16 @@ export function registerBuiltinCommands(): void {
       run: () => {
         if (openBrowserPanel() === null) {
           notifyInfo("Cannot open a browser panel right now");
+        }
+      },
+    },
+    {
+      id: "chat.new",
+      title: "New Chat",
+      category: "Chat",
+      run: () => {
+        if (newChatPanel() === null) {
+          notifyInfo("Cannot open a chat panel right now");
         }
       },
     },
