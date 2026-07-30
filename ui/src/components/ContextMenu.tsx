@@ -5,6 +5,7 @@
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 
 import {
+  clampMenuPosition,
   closeContextMenu,
   contextMenu,
   type ContextMenuItem,
@@ -13,17 +14,38 @@ import {
 export function ContextMenu() {
   let menuEl: HTMLDivElement | undefined;
   const [active, setActive] = createSignal(-1);
+  // The resolved on-screen position. Seeded to the anchor synchronously so the
+  // first paint is at the click point, then refined once the menu is measured
+  // so it never spills off the viewport (e.g. a bottom-edge row flips upward).
+  const [pos, setPos] = createSignal({ left: 0, top: 0 });
 
   const isSelectable = (item: ContextMenuItem | undefined) =>
     item !== undefined && !item.separator && !item.disabled;
 
-  // When the menu opens, seed the active item to the first enabled row and move
-  // focus to the menu container so it receives the keyboard events below.
+  // When the menu opens, seed the active item to the first enabled row, place it
+  // at the anchor, then move focus to the container and clamp it into view once
+  // its size is known (the microtask runs before the browser paints).
   createEffect(() => {
     const state = contextMenu();
     if (state) {
       setActive(state.items.findIndex(isSelectable));
-      queueMicrotask(() => menuEl?.focus());
+      setPos({ left: state.x, top: state.y });
+      queueMicrotask(() => {
+        if (!menuEl) {
+          return;
+        }
+        menuEl.focus();
+        const rect = menuEl.getBoundingClientRect();
+        setPos(
+          clampMenuPosition(
+            state.x,
+            state.y,
+            rect,
+            window.innerWidth,
+            window.innerHeight,
+          ),
+        );
+      });
     }
   });
 
@@ -127,7 +149,7 @@ export function ContextMenu() {
           role="menu"
           tabindex={-1}
           aria-activedescendant={`vibbi-context-item-${active()}`}
-          style={{ left: `${state().x}px`, top: `${state().y}px` }}
+          style={{ left: `${pos().left}px`, top: `${pos().top}px` }}
           onKeyDown={onMenuKeyDown}
         >
           <For each={state().items}>

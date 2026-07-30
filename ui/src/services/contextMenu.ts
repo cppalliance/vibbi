@@ -36,3 +36,31 @@ export function openContextMenu(event: MouseEvent, items: readonly ContextMenuIt
 export function closeContextMenu(): void {
   setMenu(null);
 }
+
+// Clamps a menu opened at (`x`, `y`) so it stays within the viewport. If it
+// would overflow the right edge it shifts left; if it would overflow the bottom
+// it flips to open ABOVE the anchor (matching VS Code near the screen edge),
+// and if it still does not fit it is clamped to the margin. Pure so the
+// placement math is unit-testable without a DOM.
+export function clampMenuPosition(
+  x: number,
+  y: number,
+  size: { readonly width: number; readonly height: number },
+  viewportWidth: number,
+  viewportHeight: number,
+  margin = 4,
+): { left: number; top: number } {
+  let left = x;
+  if (left + size.width > viewportWidth - margin) {
+    left = Math.max(margin, viewportWidth - size.width - margin);
+  }
+  let top = y;
+  if (top + size.height > viewportHeight - margin) {
+    const above = y - size.height;
+    top =
+      above >= margin
+        ? above
+        : Math.max(margin, viewportHeight - size.height - margin);
+  }
+  return { left, top };
+}
