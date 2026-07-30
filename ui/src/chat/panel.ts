@@ -27,7 +27,7 @@ import {
   type ConversationState,
   type Message,
 } from "./conversation";
-import { renderMarkdown } from "./markdown";
+import { installCodeCopy, renderMarkdownHighlighted } from "./markdown";
 import {
   DEFAULT_CONVERSATION_ID,
   cancelChat,
@@ -75,6 +75,9 @@ class ChatPanel implements IContentRenderer {
     this.transcript.className = "vibbi-chat-transcript";
     this.transcript.setAttribute("role", "log");
     this.transcript.setAttribute("aria-live", "polite");
+    // Delegated copy-code handler for the Shiki code blocks rendered into the
+    // transcript; one listener covers every bubble, now and after re-render.
+    installCodeCopy(this.transcript);
 
     const composerWrap = document.createElement("form");
     composerWrap.className = "vibbi-chat-composer";
@@ -262,9 +265,21 @@ class ChatPanel implements IContentRenderer {
     }
 
     // Complete: render sanitized Markdown once (on transition or first paint).
+    // Mark it rendered up front so intervening reconciles do not re-enter, then
+    // await the highlighter so a turn that finalized before init resolves still
+    // ends highlighted instead of stuck on the plain streaming text.
     if (last !== "complete") {
-      body.innerHTML = renderMarkdown(message.content);
       this.renderedStatus.set(message.id, message.status);
+      const id = message.id;
+      void renderMarkdownHighlighted(message.content).then((html) => {
+        if (this.disposed) {
+          return;
+        }
+        const target = this.bubbles.get(id)?.firstElementChild as HTMLElement | undefined;
+        if (target) {
+          target.innerHTML = html;
+        }
+      });
     }
   }
 

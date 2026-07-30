@@ -109,10 +109,14 @@
   border-radius: var(--radius-sm);
 }
 
+/* Fenced code block. Shiki emits `<pre class="shiki vibbi-chat-code">` with the
+   Anysphere background/token colours inline (matching editor/theme.ts), so this
+   only owns the frame (border, padding, radius) and positions the copy button.
+   `position: relative` anchors the corner button. */
 .vibbi-chat-code {
+  position: relative;
   margin: var(--space-3) 0;
   padding: var(--space-4);
-  background: var(--bg-content);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   overflow-x: auto;
@@ -122,40 +126,31 @@
   white-space: pre;
 }
 
-/* Lezer classHighlighter token colours, from the Anysphere syntax palette
-   (kept in step with editor/theme.ts). */
-.vibbi-chat-code .tok-comment { color: #6d6d6d; font-style: italic; }
-.vibbi-chat-code .tok-keyword,
-.vibbi-chat-code .tok-controlKeyword,
-.vibbi-chat-code .tok-operatorKeyword,
-.vibbi-chat-code .tok-definitionKeyword,
-.vibbi-chat-code .tok-moduleKeyword,
-.vibbi-chat-code .tok-modifier,
-.vibbi-chat-code .tok-atom,
-.vibbi-chat-code .tok-self,
-.vibbi-chat-code .tok-null { color: #aaa0fa; }
-.vibbi-chat-code .tok-string,
-.vibbi-chat-code .tok-string2,
-.vibbi-chat-code .tok-character { color: #a8cc7c; }
-.vibbi-chat-code .tok-number,
-.vibbi-chat-code .tok-integer,
-.vibbi-chat-code .tok-float,
-.vibbi-chat-code .tok-bool { color: #f8c762; }
-.vibbi-chat-code .tok-function { color: #ebc88d; }
-.vibbi-chat-code .tok-typeName,
-.vibbi-chat-code .tok-className,
-.vibbi-chat-code .tok-namespace,
-.vibbi-chat-code .tok-tagName { color: #82d2ce; }
-.vibbi-chat-code .tok-variableName,
-.vibbi-chat-code .tok-definition { color: #efb080; }
-.vibbi-chat-code .tok-propertyName,
-.vibbi-chat-code .tok-attributeName { color: #d6d6dd; }
-.vibbi-chat-code .tok-operator,
-.vibbi-chat-code .tok-punctuation,
-.vibbi-chat-code .tok-bracket,
-.vibbi-chat-code .tok-separator,
-.vibbi-chat-code .tok-derefOperator { color: #d6d6dd; }
-.vibbi-chat-code .tok-invalid { color: #e34671; }
+/* Copy-code button: a subtle token-styled control in the block's top-right
+   corner, revealed on hover/focus so it does not compete with the code. */
+.vibbi-chat-copy {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font: var(--font-size-small) var(--font-ui);
+  color: var(--text-secondary);
+  background: var(--hover-bg);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.1s ease-in-out;
+}
+
+.vibbi-chat-code:hover .vibbi-chat-copy,
+.vibbi-chat-copy:focus-visible {
+  opacity: 1;
+}
+
+.vibbi-chat-copy:hover {
+  color: var(--text-primary);
+}
 
 /* Composer: pinned at the bottom, a bordered card with the input and controls. */
 .vibbi-chat-composer {
