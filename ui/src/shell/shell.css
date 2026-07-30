@@ -108,9 +108,21 @@ body,
 }
 
 .vibbi-menubar-item:hover,
-.vibbi-menubar-item.active {
+.vibbi-menubar-item.active,
+.vibbi-menubar-item:focus-visible {
   color: var(--vibbi-fg);
   background: var(--vibbi-hover);
+}
+
+.vibbi-menubar-item:focus-visible {
+  outline: 1px solid var(--vibbi-focus);
+  outline-offset: -1px;
+}
+
+/* Underlined mnemonic character, shown only while Alt is held. Inline and
+   sized to inherit so toggling the underline never shifts the label layout. */
+.vibbi-menu-mnemonic {
+  text-decoration: underline;
 }
 
 /* Dropdown opened under a top-level menu. */
@@ -141,8 +153,11 @@ body,
   cursor: pointer;
 }
 
-.vibbi-menu-row:hover {
+.vibbi-menu-row:hover,
+.vibbi-menu-row:focus,
+.vibbi-menu-row:focus-visible {
   background: var(--vibbi-selected);
+  outline: none;
 }
 
 .vibbi-menu-row-label {

@@ -9,9 +9,13 @@
 // separator line.
 export type MenuItem = { readonly commandId: string } | { readonly separator: true };
 
-// A top-level menu: a label shown in the bar and the items in its dropdown.
+// A top-level menu: a label shown in the bar, its keyboard mnemonic (the
+// letter pressed with Alt to open it, and the character underlined while Alt is
+// held), and the items in its dropdown. Mnemonics are declared explicitly here
+// rather than derived, and are kept unique by the test in menus.test.ts.
 export interface Menu {
   readonly label: string;
+  readonly mnemonic: string;
   readonly items: readonly MenuItem[];
 }
 
@@ -28,6 +32,7 @@ export function isCommandItem(
 export const MENUS: readonly Menu[] = [
   {
     label: "File",
+    mnemonic: "F",
     items: [
       { commandId: "file.new" },
       { commandId: "workspace.addFolder" },
@@ -41,10 +46,12 @@ export const MENUS: readonly Menu[] = [
   },
   {
     label: "Edit",
+    mnemonic: "E",
     items: [{ commandId: "edit.findInFiles" }],
   },
   {
     label: "View",
+    mnemonic: "V",
     items: [
       { commandId: "view.toggleSideBar" },
       { commandId: "view.resetLayout" },
@@ -63,13 +70,34 @@ export const MENUS: readonly Menu[] = [
   },
   {
     label: "Terminal",
+    mnemonic: "T",
     items: [{ commandId: "terminal.new" }, { commandId: "terminal.focus" }],
   },
   {
     label: "Help",
+    mnemonic: "H",
     items: [{ commandId: "help.about" }],
   },
 ];
+
+// The label of the menu whose mnemonic matches `key` (case-insensitive), or
+// undefined when no menu claims that letter. Pure so Alt+<letter> resolution
+// can be unit-tested without the DOM.
+export function menuForMnemonic(
+  menus: readonly Menu[],
+  key: string,
+): string | undefined {
+  const lower = key.toLowerCase();
+  return menus.find((menu) => menu.mnemonic.toLowerCase() === lower)?.label;
+}
+
+// The index of a menu's mnemonic character within its label (case-insensitive
+// first occurrence), or -1 when the label does not contain it. Used to place
+// the underline shown while Alt is held; the menus.test.ts guard keeps this
+// non-negative for every menu.
+export function mnemonicIndex(menu: Menu): number {
+  return menu.label.toLowerCase().indexOf(menu.mnemonic.toLowerCase());
+}
 
 // Every command id referenced anywhere in the menu bar, in order. Used by the
 // test that asserts each one is a registered command.
