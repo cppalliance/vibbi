@@ -3,12 +3,14 @@
    properties rather than hard-coding a value, so the whole look changes from
    one place and a second theme is only a block of overrides.
 
-   The palette is Cursor's "Dark Anysphere" look: the chrome (#141414) sits
-   darker than the editor content (#181818); a single near-white base
-   (#E4E4E4, exposed as `--base` for rgba layering) drives every text, border,
-   hover, and selection value at a low alpha; the accent is the desaturated
-   Nord blue #81A1C1; radii are soft (6-12px) and there are effectively no
-   shadows in chrome.
+   The palette targets Cursor's real "Dark Anysphere" values: the chrome and
+   editor share one flat surface (#181818) with a raised surface (#292929) for
+   tabs, title bar, and panel; the base foreground is #d6d6dd (exposed as
+   `--base` for rgba layering); chrome borders are a solid #383838; the accent
+   is Cursor blue #228df2 and the list/editor selection is the blue-tinted
+   #163761; radii are soft (6-12px) and there are effectively no shadows in
+   chrome. The Anysphere hex are community-sourced (best available, not
+   first-party), kept centralized here so they are easy to fine-tune later.
 
    Two naming layers coexist so no component breaks and later slices have what
    they need:
@@ -26,9 +28,9 @@
 
 :root {
   /* --- Anysphere base ------------------------------------------------------
-     One near-white channel triple (#E4E4E4) layered at low alpha for text,
-     borders, hovers, and selection. */
-  --base: 228, 228, 228;
+     The base foreground channel triple (#d6d6dd) layered at low alpha for
+     text, hovers, and washes. */
+  --base: 214, 214, 221;
 
   /* --- Font stacks --------------------------------------------------------- */
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, "Ubuntu", "Droid Sans", sans-serif;
@@ -106,37 +108,54 @@
   --vibbi-shadow-menu: 0 1px 4px rgba(0, 0, 0, 0.28);
   --vibbi-shadow-toast: 0 1px 4px rgba(0, 0, 0, 0.24);
 
-  /* --- Anysphere color spec (added, consumed directly by later slices) ---- */
+  /* --- Anysphere color spec (added, consumed directly by later slices) ----
+     Chrome and editor share one flat surface (#181818, editor.background /
+     activityBar / sideBar / statusBar); the raised surface (#292929) is
+     tab.inactiveBackground / titleBar / panel. */
   --bg-content: #181818;
-  --bg-chrome: #141414;
-  --bg-dropdown: #181818;
+  --bg-chrome: #181818;
+  --bg-raised: #292929;
+  --bg-dropdown: #1d1d1d;
 
   --text-primary: rgba(var(--base), 0.92);
   --text-secondary: rgba(var(--base), 0.55);
   --text-placeholder: rgba(var(--base), 0.37);
 
+  /* Chrome borders are a solid #383838 (sideBar/statusBar/titleBar/group
+     borders); in-content washes keep the low-alpha base channel. */
   --surface-wash: rgba(var(--base), 0.04);
-  --border-subtle: rgba(var(--base), 0.07);
-  --hover-bg: rgba(var(--base), 0.07);
-  --selection-bg: rgba(var(--base), 0.12);
-  --focus-ring: rgba(var(--base), 0.15);
+  --border-subtle: #383838;
+  --hover-bg: #2a282a;
+  --selection-bg: #163761;
+  --focus-ring: transparent;
 
-  --accent: #81a1c1;
-  --accent-hover: #87a6c4;
-  --on-accent: #191c22;
-  --accent-cyan: #88c0d0;
+  --accent: #228df2;
+  --accent-hover: #359dff;
+  --on-accent: #e6e6ed;
+  --accent-cyan: #87c3ff;
   --success: #3fa266;
   --warning: #f1b467;
   --error: #e34671;
 
-  --scrollbar: rgba(var(--base), 0.10);
-  --scrollbar-hover: rgba(var(--base), 0.18);
-  --scrollbar-active: rgba(var(--base), 0.28);
+  --scrollbar: rgba(103, 103, 103, 0.31);
+  --scrollbar-hover: rgba(103, 103, 103, 1);
+  --scrollbar-active: rgba(103, 103, 103, 1);
+
+  /* Activity bar (top strip). Values only, staged for the next slice that
+     wires the horizontal active-item underline; the strip itself inherits the
+     side bar surface today. */
+  --activitybar-background: #181818;
+  --activitybar-foreground: #e3e1e3;
+  --activitybar-inactive-foreground: #7a797a;
+  --activitybar-active-border: #e3e1e3;
+  --activitybar-border: #383838;
+  --activitybar-badge-background: #228df2;
+  --activitybar-badge-foreground: #d6d6dd;
 
   /* --- Canonical surfaces (`--vibbi-*` mapped onto the Anysphere palette) -- */
   --vibbi-bg: var(--bg-content);
   --vibbi-surface: var(--bg-chrome);
-  --vibbi-surface-raised: #1f1f1f;
+  --vibbi-surface-raised: var(--bg-raised);
   --vibbi-overlay: var(--bg-dropdown);
   --vibbi-input-bg: var(--surface-wash);
   --vibbi-hover: var(--hover-bg);
@@ -145,24 +164,29 @@
 
   /* Lines */
   --vibbi-border: var(--border-subtle);
-  --vibbi-border-strong: var(--focus-ring);
+  --vibbi-border-strong: rgba(var(--base), 0.24);
 
   /* Text */
   --vibbi-fg: var(--text-primary);
   --vibbi-fg-dim: var(--text-secondary);
-  --vibbi-fg-strong: #e4e4e4;
+  --vibbi-fg-strong: #d6d6dd;
   --vibbi-on-accent: var(--on-accent);
 
   /* Accents and status */
   --vibbi-accent: var(--accent);
   --vibbi-accent-hover: var(--accent-hover);
-  --vibbi-focus: var(--accent);
+  /* Cursor's focusBorder is transparent; keep a subtle solid ring (#383838)
+     rather than none so keyboard focus stays visible (report-sanctioned). */
+  --vibbi-focus: var(--border-subtle);
   --vibbi-statusbar: var(--bg-chrome);
-  --vibbi-statusbar-fg: var(--text-secondary);
+  --vibbi-statusbar-fg: var(--vibbi-fg-strong);
+  --vibbi-statusbar-border: #383838;
+  /* Active-tab top accent bar (staged for the tab-treatment slice). */
+  --tab-active-border-top: #d6d6dd;
   --vibbi-info: var(--accent);
   --vibbi-warning: var(--warning);
   --vibbi-error: var(--error);
-  --vibbi-search-hit: rgba(129, 161, 193, 0.24);
+  --vibbi-search-hit: rgba(34, 141, 242, 0.24);
 }
 
 /* Explicit dark selector: identical to the default `:root` set above so the

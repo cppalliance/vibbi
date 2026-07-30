@@ -20,26 +20,26 @@ import { Tag, tags as t } from "@lezer/highlight";
 // so this is the single non-CSS source that keeps them in step with
 // `--bg-content` / `--base` / `--accent`.
 export const anysphereBase = {
-  background: "#181818", // --bg-content
-  foreground: "#E4E4E4", // near-white base (--base)
-  accent: "#81A1C1", // --accent
-  accentHover: "#87A6C4", // --accent-hover
-  onAccent: "#191C22", // --on-accent
+  background: "#181818", // --bg-content (editor.background)
+  foreground: "#D6D6DD", // base foreground (--base / editor.foreground)
+  accent: "#228DF2", // --accent (Cursor blue, button/badge)
+  accentHover: "#359DFF", // --accent-hover
+  onAccent: "#E6E6ED", // --on-accent (button.foreground)
 } as const;
 
 // Chrome palette for the CodeMirror theme, sourced from `anysphereBase` (the
 // shared base) plus the low-alpha derivations the editor needs.
 const BG = anysphereBase.background;
 const FG = anysphereBase.foreground;
-const CARET = anysphereBase.foreground;
-const SELECTION = "rgba(228, 228, 228, 0.12)"; // --selection-bg
-const GUTTER_FG = "rgba(228, 228, 228, 0.37)"; // dim, like --text-placeholder
-const ACTIVE_LINE = "rgba(228, 228, 228, 0.04)"; // --surface-wash
-const ACTIVE_LINE_GUTTER = "rgba(228, 228, 228, 0.07)"; // --hover-bg
-const PANEL_BG = "#141414"; // --bg-chrome
-const BORDER = "rgba(228, 228, 228, 0.07)"; // --border-subtle
-const INPUT_BG = "rgba(228, 228, 228, 0.04)";
-const MATCH_BG = "rgba(129, 161, 193, 0.24)"; // accent-tinted search hit
+const CARET = anysphereBase.foreground; // editorCursor.foreground #d6d6dd
+const SELECTION = "#163761"; // --selection-bg (editor.selectionBackground)
+const GUTTER_FG = "#535353"; // editorLineNumber.foreground
+const ACTIVE_LINE = "rgba(214, 214, 221, 0.04)"; // --surface-wash
+const ACTIVE_LINE_GUTTER = "rgba(214, 214, 221, 0.07)";
+const PANEL_BG = "#181818"; // --bg-chrome (flat chrome)
+const BORDER = "#383838"; // --border-subtle (solid chrome border)
+const INPUT_BG = "#212121"; // input.background
+const MATCH_BG = "rgba(34, 141, 242, 0.24)"; // accent-tinted search hit
 const ACCENT = anysphereBase.accent;
 const ON_ACCENT = anysphereBase.onAccent;
 
@@ -47,16 +47,16 @@ const ON_ACCENT = anysphereBase.onAccent;
 // unit test can assert the mapping without a browser. Values are the plan's
 // "Cursor Dark Anysphere" syntax colours.
 export const anysphereSyntax = {
-  comment: "#6D6D6D",
-  keyword: "#AAA0FA", // keywords, constants, atoms
-  string: "#A8CC7C",
-  number: "#F8C762", // numbers and storage
+  comment: "#6D6D6D", // italic
+  keyword: "#83D6C5", // keywords, storage, atoms (teal)
+  string: "#E394DC", // strings (pink)
+  number: "#EBC88D", // numbers, booleans, null
   function: "#EBC88D",
-  type: "#82D2CE",
-  variable: "#EFB080", // params and variable definitions
-  property: "#D6D6DD",
+  type: "#EFB080", // types and classes
+  variable: "#D6D6DD", // params and variable definitions
+  property: "#AA9BF5", // properties (lavender)
   punctuation: "#D6D6DD",
-  heading: "#EBC88D",
+  heading: "#D6D6DD",
   link: "#82D2CE",
   invalid: "#E34671",
 } as const;

@@ -7,26 +7,31 @@
 // dependencies.
 //
 // The colours are duplicated as concrete strings (rather than imported from
-// editor/theme.ts) on purpose: that module pulls in CodeMirror, and the whole
-// point of the chat path is to not bundle CodeMirror. Kept in step with
-// `anysphereSyntax` in editor/theme.ts.
+// editor/theme.ts) on purpose: that module pulls in CodeMirror at the top
+// level, and the whole point of the chat path is to not bundle CodeMirror.
+//
+// SINGLE SOURCE OF TRUTH: `anysphereBase` + `anysphereSyntax` in
+// editor/theme.ts. These hex MUST be kept identical to that file; only the
+// bundling boundary forces the duplication. When tweaking the palette, edit
+// editor/theme.ts and mirror the exact values here.
 import type { ThemeRegistrationRaw } from "shiki/core";
 
 // The Anysphere palette. Background/foreground match `--bg-content` / the base
-// near-white; the syntax colours are the plan's Cursor Dark Anysphere values.
+// foreground (#d6d6dd); the syntax colours are the real Cursor Dark Anysphere
+// roles, identical to `anysphereSyntax` in editor/theme.ts.
 export const anyspherePalette = {
   bg: "#181818",
-  fg: "#E4E4E4",
+  fg: "#D6D6DD",
   comment: "#6D6D6D",
-  keyword: "#AAA0FA", // keywords, storage, language constants
-  string: "#A8CC7C",
-  number: "#F8C762", // numbers, booleans, null
+  keyword: "#83D6C5", // keywords, storage, language constants (teal)
+  string: "#E394DC", // strings (pink)
+  number: "#EBC88D", // numbers, booleans, null
   function: "#EBC88D",
-  type: "#82D2CE",
-  variable: "#EFB080", // parameters and variable definitions
-  property: "#D6D6DD",
+  type: "#EFB080", // types and classes
+  variable: "#D6D6DD", // parameters and variable definitions
+  property: "#AA9BF5", // properties (lavender)
   punctuation: "#D6D6DD",
-  heading: "#EBC88D",
+  heading: "#D6D6DD",
   link: "#82D2CE",
   invalid: "#E34671",
 } as const;
@@ -127,6 +132,11 @@ export const anysphereShikiTheme: ThemeRegistrationRaw = {
         "meta.brace",
         "punctuation.separator",
         "punctuation.terminator",
+      ],
+      settings: { foreground: anyspherePalette.punctuation },
+    },
+    {
+      scope: [
         "variable.other.property",
         "meta.object-literal.key",
         "support.type.property-name",

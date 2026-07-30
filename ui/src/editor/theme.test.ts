@@ -8,13 +8,14 @@ import { anysphereSyntax, colorForTag, highlightSpec } from "./theme";
 // pure data over the tag objects, so a colour drift fails the build here rather
 // than silently shipping the wrong palette.
 describe("anysphere syntax palette", () => {
-  it("pins the plan's canonical hex values", () => {
-    expect(anysphereSyntax.string).toBe("#A8CC7C");
+  it("pins the real Cursor Dark Anysphere hex values", () => {
+    expect(anysphereSyntax.string).toBe("#E394DC");
     expect(anysphereSyntax.function).toBe("#EBC88D");
-    expect(anysphereSyntax.variable).toBe("#EFB080");
-    expect(anysphereSyntax.number).toBe("#F8C762");
-    expect(anysphereSyntax.type).toBe("#82D2CE");
-    expect(anysphereSyntax.keyword).toBe("#AAA0FA");
+    expect(anysphereSyntax.variable).toBe("#D6D6DD");
+    expect(anysphereSyntax.number).toBe("#EBC88D");
+    expect(anysphereSyntax.type).toBe("#EFB080");
+    expect(anysphereSyntax.keyword).toBe("#83D6C5");
+    expect(anysphereSyntax.property).toBe("#AA9BF5");
     expect(anysphereSyntax.punctuation).toBe("#D6D6DD");
   });
 });
@@ -22,12 +23,13 @@ describe("anysphere syntax palette", () => {
 describe("colorForTag", () => {
   it("maps representative tags to their Anysphere colour", () => {
     const cases: Array<[import("@lezer/highlight").Tag, string]> = [
-      [t.string, "#A8CC7C"],
+      [t.string, "#E394DC"],
       [t.function(t.variableName), "#EBC88D"],
-      [t.number, "#F8C762"],
-      [t.typeName, "#82D2CE"],
-      [t.keyword, "#AAA0FA"],
-      [t.definition(t.variableName), "#EFB080"],
+      [t.number, "#EBC88D"],
+      [t.typeName, "#EFB080"],
+      [t.keyword, "#83D6C5"],
+      [t.definition(t.variableName), "#D6D6DD"],
+      [t.propertyName, "#AA9BF5"],
       [t.punctuation, "#D6D6DD"],
     ];
     for (const [tag, expected] of cases) {
