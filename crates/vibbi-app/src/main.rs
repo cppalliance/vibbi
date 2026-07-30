@@ -16,8 +16,10 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter, Manager, State};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+use tauri_specta::Event;
 use vibbi_core::AppInfo;
 use vibbi_fs::search::{SearchOptions, SearchResults};
 use vibbi_fs::watcher::{ChangeEvent, RootWatcher};
@@ -26,8 +28,16 @@ use vibbi_fs::workspace::{self, DirEntry, Workspace, WorkspaceRoot};
 use crate::browser::BrowserManager;
 use crate::terminal::TerminalManager;
 
-/// The Tauri event name carrying filesystem change events to the frontend.
-const FS_CHANGE_EVENT: &str = "workspace://fs-change";
+/// The typed filesystem-change event carried to the frontend.
+///
+/// A transparent newtype over [`ChangeEvent`] (which lives in `vibbi-fs` and so
+/// cannot itself derive [`tauri_specta::Event`]); serde flattens it away, so the
+/// wire payload is exactly the inner [`ChangeEvent`]. `event_name` pins the wire
+/// name so it is unchanged from earlier milestones.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+#[serde(transparent)]
+#[tauri_specta(event_name = "workspace://fs-change")]
+pub(crate) struct FsChangeEvent(pub(crate) ChangeEvent);
 
 /// The label of the main application window and its UI webview.
 ///
@@ -60,7 +70,7 @@ fn lock_poisoned() -> String {
 fn watch_root(app: &AppHandle, root: &Path) -> Option<RootWatcher> {
     let handle = app.clone();
     match RootWatcher::new(root, move |event: ChangeEvent| {
-        let _ = handle.emit(FS_CHANGE_EVENT, event);
+        let _ = FsChangeEvent(event).emit(&handle);
     }) {
         Ok(watcher) => Some(watcher),
         Err(err) => {
@@ -76,6 +86,7 @@ fn watch_root(app: &AppHandle, root: &Path) -> Option<RootWatcher> {
 /// Currently infallible, but returns `Result<_, String>` so the IPC contract
 /// stays stable as real failure modes are introduced in later milestones.
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::unnecessary_wraps,
     reason = "IPC commands return Result by contract; failure modes arrive in later milestones"
@@ -90,6 +101,7 @@ fn app_version() -> Result<AppInfo, String> {
 /// Returns a message if the config directory cannot be resolved or the layout
 /// cannot be written.
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri command handlers receive AppHandle and deserialized arguments by value"
@@ -107,6 +119,7 @@ fn save_layout(app: AppHandle, layout: String) -> Result<(), String> {
 /// Returns a message if the config directory cannot be resolved or an existing
 /// layout file cannot be read.
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri command handlers receive AppHandle by value"
@@ -121,6 +134,7 @@ fn load_layout(app: AppHandle) -> Result<Option<String>, String> {
 /// # Errors
 /// Returns a message if the workspace state lock is poisoned.
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri command handlers receive managed State by value"
@@ -139,6 +153,7 @@ fn list_roots(state: State<'_, AppState>) -> Result<Vec<WorkspaceRoot>, String> 
 /// Returns a message if the state lock is poisoned, or if the validated listing
 /// fails (path escapes the roots, is not a directory, or cannot be read).
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri deserializes the path argument to an owned String"
@@ -158,6 +173,7 @@ fn list_dir(state: State<'_, AppState>, path: String) -> Result<Vec<DirEntry>, S
 /// Returns a message if the state lock is poisoned, or if the validated read
 /// fails (path escapes the roots or cannot be read).
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri deserializes the path argument to an owned String"
@@ -178,6 +194,7 @@ fn read_file(state: State<'_, AppState>, path: String) -> Result<String, String>
 /// Returns a message if the state lock is poisoned, or if the validated write
 /// fails (path escapes the roots or cannot be written).
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri deserializes the path and contents arguments to owned Strings"
@@ -199,6 +216,7 @@ fn write_file(state: State<'_, AppState>, path: String, contents: String) -> Res
 /// Returns a message if the state lock is poisoned, or if the search fails
 /// (an invalid pattern or glob, or a file that cannot be read).
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri deserializes the query and options arguments by value"
@@ -224,6 +242,7 @@ fn search_workspace(
 /// Returns a message if the picker fails, the chosen path is not a usable root,
 /// the state lock is poisoned, or the updated roots cannot be persisted.
 #[tauri::command]
+#[specta::specta]
 async fn add_folder(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -263,41 +282,21 @@ fn main() {
     }
 }
 
-/// Builds and runs the Tauri application.
+/// Builds the `tauri-specta` builder over the whole command and event surface.
 ///
-/// # Errors
-/// Returns any error raised while constructing the Tauri context or running the
-/// event loop.
-fn run() -> tauri::Result<()> {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .setup(|app| {
-            let handle = app.handle().clone();
-            let mut workspace = Workspace::new();
-            let mut watchers = HashMap::new();
-
-            // Restore previously opened roots and start a watcher for each.
-            if let Ok(config_dir) = handle.path().app_config_dir() {
-                if let Ok(paths) = workspace::load_roots(&config_dir) {
-                    for path in paths {
-                        if let Ok(root) = workspace.add_root(&path) {
-                            if let Some(watcher) = watch_root(&handle, &path) {
-                                watchers.insert(root.path.clone(), watcher);
-                            }
-                        }
-                    }
-                }
-            }
-
-            app.manage(AppState {
-                workspace: Mutex::new(workspace),
-                watchers: Mutex::new(watchers),
-            });
-            app.manage(BrowserManager::new());
-            app.manage(TerminalManager::new());
-            Ok(())
-        })
-        .invoke_handler(tauri::generate_handler![
+/// This is the single registration point: every `#[tauri::command]` and every
+/// emitted event is listed here, so the invoke handler, the mounted events, and
+/// the generated TypeScript bindings can never disagree. Registration on this
+/// builder does not widen who can call a command: the `build.rs` `AppManifest`
+/// still gates each command behind an `allow-<command>` permission that only the
+/// `main`-scoped capability grants, so the browser child webviews reach nothing.
+///
+/// Error handling is set to [`ErrorHandlingMode::Throw`](tauri_specta::ErrorHandlingMode)
+/// so a failed command rejects the frontend promise (matching the existing
+/// `try`/`catch` services), and 64-bit integer ids are exported as `number`.
+fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
+    tauri_specta::Builder::<tauri::Wry>::new()
+        .commands(tauri_specta::collect_commands![
             app_version,
             save_layout,
             load_layout,
@@ -324,8 +323,84 @@ fn run() -> tauri::Result<()> {
             terminal::terminal_create,
             terminal::terminal_write,
             terminal::terminal_resize,
-            terminal::terminal_close
+            terminal::terminal_close,
         ])
+        .events(tauri_specta::collect_events![
+            FsChangeEvent,
+            browser::NavStateEvent,
+            terminal::TerminalOutput,
+        ])
+        .error_handling(tauri_specta::ErrorHandlingMode::Throw)
+        .dangerously_cast_bigints_to_number()
+}
+
+/// Exports the TypeScript bindings to `ui/src/bindings.ts` and returns the
+/// written source, keeping the checked-in file from drifting from the Rust
+/// command and event surface.
+///
+/// The path is resolved from `CARGO_MANIFEST_DIR` so it is stable regardless of
+/// the working directory. Debug-only: the checked-in file is the release
+/// artifact and is never rewritten from a release build.
+///
+/// # Errors
+/// Returns a message if the bindings cannot be generated or written, or the
+/// written file cannot be read back.
+#[cfg(debug_assertions)]
+fn export_bindings() -> Result<String, String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/bindings.ts");
+    specta_builder()
+        .export(specta_typescript::Typescript::default(), &path)
+        .map_err(|e| e.to_string())?;
+    std::fs::read_to_string(&path).map_err(|e| e.to_string())
+}
+
+/// Builds and runs the Tauri application.
+///
+/// # Errors
+/// Returns any error raised while constructing the Tauri context or running the
+/// event loop.
+fn run() -> tauri::Result<()> {
+    let builder = specta_builder();
+
+    // Keep the checked-in TypeScript bindings fresh on every debug run; a
+    // failure here is non-fatal (the drift test is the hard guard).
+    #[cfg(debug_assertions)]
+    if let Err(error) = export_bindings() {
+        eprintln!("vibbi: failed to export TypeScript bindings: {error}");
+    }
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(builder.invoke_handler())
+        .setup(move |app| {
+            // Register the typed events before anything can emit one.
+            builder.mount_events(app);
+
+            let handle = app.handle().clone();
+            let mut workspace = Workspace::new();
+            let mut watchers = HashMap::new();
+
+            // Restore previously opened roots and start a watcher for each.
+            if let Ok(config_dir) = handle.path().app_config_dir() {
+                if let Ok(paths) = workspace::load_roots(&config_dir) {
+                    for path in paths {
+                        if let Ok(root) = workspace.add_root(&path) {
+                            if let Some(watcher) = watch_root(&handle, &path) {
+                                watchers.insert(root.path.clone(), watcher);
+                            }
+                        }
+                    }
+                }
+            }
+
+            app.manage(AppState {
+                workspace: Mutex::new(workspace),
+                watchers: Mutex::new(watchers),
+            });
+            app.manage(BrowserManager::new());
+            app.manage(TerminalManager::new());
+            Ok(())
+        })
         .build(tauri::generate_context!())?
         // Reap every live PTY on exit as a backstop against a leaked shell child
         // or reader thread, then let the process wind down.
@@ -337,4 +412,102 @@ fn run() -> tauri::Result<()> {
             }
         });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The complete command surface registered on [`specta_builder`]. Every
+    /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
+    /// command dropped from the builder makes the coverage assertion below fail,
+    /// so the typed frontend surface cannot silently lose a command.
+    const ALL_COMMANDS: [&str; 27] = [
+        "app_version",
+        "save_layout",
+        "load_layout",
+        "list_roots",
+        "list_dir",
+        "read_file",
+        "write_file",
+        "add_folder",
+        "search_workspace",
+        "browser_create",
+        "browser_destroy",
+        "browser_navigate",
+        "browser_back",
+        "browser_forward",
+        "browser_reload",
+        "browser_stop",
+        "browser_set_bounds",
+        "browser_set_visible",
+        "browser_eval",
+        "browser_dom_snapshot",
+        "browser_click",
+        "browser_type",
+        "browser_screenshot",
+        "terminal_create",
+        "terminal_write",
+        "terminal_resize",
+        "terminal_close",
+    ];
+
+    /// Generates the TypeScript bindings into a throwaway temp file and returns
+    /// the written source, without touching the checked-in `ui/src/bindings.ts`.
+    ///
+    /// `tauri-specta`'s exporter only writes to a path, so a per-call-unique file
+    /// under the system temp dir stands in for an in-memory string; it is removed
+    /// once read back. Nothing under the source tree is created or mutated.
+    fn generate_bindings_source() -> String {
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        // A per-call counter keeps parallel test threads off the same temp path.
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "vibbi-bindings-{}-{unique}.ts",
+            std::process::id()
+        ));
+
+        specta_builder()
+            .export(specta_typescript::Typescript::default(), &path)
+            .expect("exporting TypeScript bindings should succeed");
+        let source = std::fs::read_to_string(&path)
+            .expect("reading generated TypeScript bindings should succeed");
+        let _ = std::fs::remove_file(&path);
+        source
+    }
+
+    /// The freshly generated bindings must contain every registered command, so
+    /// dropping any command from [`specta_builder`] fails here and the typed
+    /// frontend surface cannot silently lose a command.
+    #[test]
+    fn typescript_bindings_cover_the_whole_command_surface() {
+        let ts = generate_bindings_source();
+        for command in ALL_COMMANDS {
+            assert!(
+                ts.contains(&format!("\"{command}\"")),
+                "generated bindings are missing command `{command}`"
+            );
+        }
+    }
+
+    /// The checked-in `ui/src/bindings.ts` must match the freshly generated
+    /// output, so an out-of-date committed file fails CI. This reads the
+    /// committed file and compares (it never overwrites it), leaving the working
+    /// tree clean. Regenerate the file on purpose via the debug-time export in
+    /// `run()` (see [`export_bindings`]).
+    #[test]
+    fn checked_in_typescript_bindings_are_up_to_date() {
+        let generated = generate_bindings_source();
+        let committed_path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/bindings.ts");
+        let committed = std::fs::read_to_string(&committed_path)
+            .expect("reading committed ui/src/bindings.ts should succeed");
+        assert_eq!(
+            committed, generated,
+            "ui/src/bindings.ts is out of date with the Rust command surface; \
+             regenerate it with a debug build/run of vibbi-app"
+        );
+    }
 }

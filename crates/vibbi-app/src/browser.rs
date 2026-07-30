@@ -40,15 +40,36 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::webview::{PageLoadEvent, WebviewBuilder};
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Webview, WebviewUrl, Window,
+    AppHandle, LogicalPosition, LogicalSize, Manager, State, Webview, WebviewUrl, Window,
 };
+use tauri_specta::Event;
 use url::Url;
 use vibbi_browser::{cdp, resolve_address, History, NavState};
 
 use crate::MAIN_WINDOW_LABEL;
 
-/// The Tauri event name carrying [`NavState`] snapshots to the frontend.
-const NAV_STATE_EVENT: &str = "browser://nav-state";
+/// The typed navigation-state event carried to the frontend.
+///
+/// A transparent newtype over [`NavState`] (which lives in `vibbi-browser` and
+/// so cannot itself derive [`tauri_specta::Event`]); serde flattens it away, so
+/// the wire payload is exactly the inner [`NavState`]. `event_name` pins the
+/// wire name so it is unchanged from earlier milestones.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+#[serde(transparent)]
+#[tauri_specta(event_name = "browser://nav-state")]
+pub(crate) struct NavStateEvent(pub(crate) NavState);
+
+/// The arbitrary JSON value [`browser_eval`] returns, exported to TypeScript as
+/// `any`.
+///
+/// `serde(transparent)` keeps the wire payload identical to the bare
+/// [`serde_json::Value`] it wraps. The `specta(type)` override is required
+/// because specta's own `serde_json::Value` type definition is self-referential
+/// (an array or object contains further values) and overflows the exporter, so
+/// the value is surfaced to the frontend as an opaque `any` instead.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(transparent)]
+pub(crate) struct EvalValue(#[specta(type = specta_typescript::Any)] pub(crate) serde_json::Value);
 
 /// The label namespace for every embedded browser child webview.
 ///
@@ -107,7 +128,7 @@ fn lock_poisoned() -> String {
 
 /// Emits `snapshot` to the main UI webview only, never to the browser webview.
 fn emit_nav_state(app: &AppHandle, snapshot: &NavState) {
-    let _ = app.emit_to(MAIN_WINDOW_LABEL, NAV_STATE_EVENT, snapshot.clone());
+    let _ = NavStateEvent(snapshot.clone()).emit_to(app, MAIN_WINDOW_LABEL);
 }
 
 /// Applies `update` to the named session's snapshot and emits the result.
@@ -141,6 +162,7 @@ where
 /// Returns a message if the initial URL cannot be resolved, the webview cannot
 /// be added to the window, or the state lock is poisoned.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_create(
     app: AppHandle,
     window: Window,
@@ -222,6 +244,7 @@ pub(crate) async fn browser_create(
 /// Returns a message if the state lock is poisoned. Closing an already-gone
 /// webview is not an error.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_destroy(
     state: State<'_, BrowserManager>,
     panel_id: String,
@@ -242,6 +265,7 @@ pub(crate) async fn browser_destroy(
 /// Returns a message if there is no such panel, the resolved URL is invalid,
 /// the state lock is poisoned, or the navigation dispatch fails.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_navigate(
     app: AppHandle,
     state: State<'_, BrowserManager>,
@@ -277,6 +301,7 @@ pub(crate) async fn browser_navigate(
 /// Returns a message if there is no such panel, the state lock is poisoned, or
 /// the navigation dispatch fails.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_back(
     app: AppHandle,
     state: State<'_, BrowserManager>,
@@ -293,6 +318,7 @@ pub(crate) async fn browser_back(
 /// Returns a message if there is no such panel, the state lock is poisoned, or
 /// the navigation dispatch fails.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_forward(
     app: AppHandle,
     state: State<'_, BrowserManager>,
@@ -307,6 +333,7 @@ pub(crate) async fn browser_forward(
 /// Returns a message if there is no such panel, the state lock is poisoned, or
 /// the reload dispatch fails.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_reload(
     state: State<'_, BrowserManager>,
     panel_id: String,
@@ -321,6 +348,7 @@ pub(crate) async fn browser_reload(
 /// Returns a message if there is no such panel, the state lock is poisoned, or
 /// the stop dispatch fails.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_stop(
     state: State<'_, BrowserManager>,
     panel_id: String,
@@ -339,14 +367,17 @@ pub(crate) async fn browser_stop(
 /// Returns a message if there is no such panel, the state lock is poisoned, the
 /// COM call fails, the script threw, or the reply cannot be parsed.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_eval(
     state: State<'_, BrowserManager>,
     panel_id: String,
     js: String,
-) -> Result<serde_json::Value, String> {
+) -> Result<EvalValue, String> {
     let webview = webview_for(&state, &panel_id)?;
     let reply = com::call_cdp(webview, cdp::eval_call(&js)).await?;
-    cdp::parse_eval_value(&reply).map_err(|e| e.to_string())
+    cdp::parse_eval_value(&reply)
+        .map(EvalValue)
+        .map_err(|e| e.to_string())
 }
 
 /// Captures a DOM snapshot of the `panel_id` webview as serialized outer HTML.
@@ -358,6 +389,7 @@ pub(crate) async fn browser_eval(
 /// Returns a message if there is no such panel, the state lock is poisoned, the
 /// COM call fails, or the reply is not a string.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_dom_snapshot(
     state: State<'_, BrowserManager>,
     panel_id: String,
@@ -376,6 +408,7 @@ pub(crate) async fn browser_dom_snapshot(
 /// Returns a message if there is no such panel, the state lock is poisoned, or
 /// either dispatch fails.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_click(
     state: State<'_, BrowserManager>,
     panel_id: String,
@@ -395,6 +428,7 @@ pub(crate) async fn browser_click(
 /// Returns a message if there is no such panel, the state lock is poisoned, or
 /// any key-event dispatch fails.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_type(
     state: State<'_, BrowserManager>,
     panel_id: String,
@@ -413,6 +447,7 @@ pub(crate) async fn browser_type(
 /// Returns a message if there is no such panel, the state lock is poisoned, the
 /// COM call fails, or the reply carries no image data.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn browser_screenshot(
     state: State<'_, BrowserManager>,
     panel_id: String,
@@ -431,6 +466,7 @@ pub(crate) async fn browser_screenshot(
 /// Returns a message if there is no such panel, the state lock is poisoned, or
 /// a positioning dispatch fails.
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri command handlers receive managed State and the panel id by value"
@@ -458,6 +494,7 @@ pub(crate) fn browser_set_bounds(
 /// Returns a message if there is no such panel, the state lock is poisoned, or
 /// the visibility dispatch fails.
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri command handlers receive managed State and the panel id by value"

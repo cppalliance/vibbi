@@ -6,27 +6,16 @@
 // Every call is wrapped so that running outside Tauri (a plain browser preview
 // or a unit test) degrades to a console warning rather than throwing - the same
 // pattern the filesystem and browser services use.
-import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { type UnlistenFn } from "@tauri-apps/api/event";
 
+import { commands, events } from "../bindings";
 import { getDockApi } from "./dock";
-
-// The Tauri event name the backend emits terminal output on. The payload's `id`
-// identifies which terminal produced the bytes.
-const TERMINAL_DATA_EVENT = "terminal://data";
-
-// One chunk of terminal output, mirroring the Rust `TerminalOutput`. Serde
-// encodes the bytes as a number array.
-interface TerminalOutput {
-  readonly id: number;
-  readonly data: number[];
-}
 
 // Creates a PTY session sized `cols` by `rows`, returning its id, or null when
 // the backend is unavailable (a non-Tauri preview) or the shell fails to spawn.
 export async function createTerminal(cols: number, rows: number): Promise<number | null> {
   try {
-    return await invoke<number>("terminal_create", { cols, rows });
+    return await commands.terminalCreate(cols, rows);
   } catch (err) {
     console.warn("terminal_create failed", err);
     return null;
@@ -36,7 +25,7 @@ export async function createTerminal(cols: number, rows: number): Promise<number
 // Writes `data` (keystrokes or control sequences) to terminal `id`.
 export async function writeTerminal(id: number, data: string): Promise<void> {
   try {
-    await invoke("terminal_write", { id, data });
+    await commands.terminalWrite(id, data);
   } catch (err) {
     console.warn("terminal_write failed", err);
   }
@@ -45,7 +34,7 @@ export async function writeTerminal(id: number, data: string): Promise<void> {
 // Resizes terminal `id` to `cols` by `rows`.
 export async function resizeTerminal(id: number, cols: number, rows: number): Promise<void> {
   try {
-    await invoke("terminal_resize", { id, cols, rows });
+    await commands.terminalResize(id, cols, rows);
   } catch (err) {
     console.warn("terminal_resize failed", err);
   }
@@ -55,7 +44,7 @@ export async function resizeTerminal(id: number, cols: number, rows: number): Pr
 // unknown or already-closed id.
 export async function closeTerminal(id: number): Promise<void> {
   try {
-    await invoke("terminal_close", { id });
+    await commands.terminalClose(id);
   } catch (err) {
     console.warn("terminal_close failed", err);
   }
@@ -95,7 +84,7 @@ export async function subscribeTerminalData(
   onChunk: (id: number, data: Uint8Array) => void,
 ): Promise<UnlistenFn> {
   try {
-    return await listen<TerminalOutput>(TERMINAL_DATA_EVENT, (event) => {
+    return await events.terminalData.listen((event) => {
       onChunk(event.payload.id, new Uint8Array(event.payload.data));
     });
   } catch (err) {

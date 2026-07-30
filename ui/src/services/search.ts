@@ -4,7 +4,7 @@
 // and normalizes the snake_case wire shape into the camelCase types the Search
 // view consumes. The pure `toRawOptions` / `normalizeResults` helpers are kept
 // separate from `invoke` so they can be unit tested without Tauri.
-import { invoke } from "@tauri-apps/api/core";
+import { commands } from "../bindings";
 
 // The options that shape a search, mirroring the Rust `SearchOptions`. The two
 // globs and the cap are optional; omitting them searches every file with the
@@ -109,9 +109,6 @@ export async function searchWorkspace(
   query: string,
   options: SearchOptions,
 ): Promise<SearchResults> {
-  const raw = await invoke<RawSearchResults>("search_workspace", {
-    query,
-    options: toRawOptions(options),
-  });
+  const raw = await commands.searchWorkspace(query, toRawOptions(options));
   return normalizeResults(raw);
 }

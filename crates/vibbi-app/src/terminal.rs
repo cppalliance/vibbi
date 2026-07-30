@@ -19,19 +19,19 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
+use tauri_specta::Event;
 use vibbi_pty::{PtySession, ShellConfig};
 
 use crate::MAIN_WINDOW_LABEL;
 
-/// The Tauri event name carrying a terminal's output bytes to the frontend.
+/// A chunk of a terminal's output, emitted to the frontend as a typed event.
 ///
 /// The payload's [`TerminalOutput::id`] identifies which terminal produced the
-/// bytes, so a single subscription can route to the right panel.
-const TERMINAL_DATA_EVENT: &str = "terminal://data";
-
-/// A chunk of a terminal's output, emitted to the frontend.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+/// bytes, so a single subscription can route to the right panel. `event_name`
+/// pins the wire name so it is unchanged from earlier milestones.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+#[tauri_specta(event_name = "terminal://data")]
 pub(crate) struct TerminalOutput {
     /// The terminal that produced the bytes.
     id: u64,
@@ -93,6 +93,7 @@ fn lock_poisoned() -> String {
 /// Returns a message if the shell cannot be spawned, the blocking task fails,
 /// or the state lock is poisoned.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn terminal_create(
     app: AppHandle,
     state: State<'_, TerminalManager>,
@@ -103,11 +104,7 @@ pub(crate) async fn terminal_create(
     let emit_app = app.clone();
     let session = tauri::async_runtime::spawn_blocking(move || {
         PtySession::spawn(&ShellConfig::default(), cols, rows, move |data| {
-            let _ = emit_app.emit_to(
-                MAIN_WINDOW_LABEL,
-                TERMINAL_DATA_EVENT,
-                TerminalOutput { id, data },
-            );
+            let _ = TerminalOutput { id, data }.emit_to(&emit_app, MAIN_WINDOW_LABEL);
         })
     })
     .await
@@ -128,6 +125,7 @@ pub(crate) async fn terminal_create(
 /// Returns a message if there is no such terminal, the state lock is poisoned,
 /// or the write fails.
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri command handlers receive managed State and deserialized arguments by value"
@@ -150,6 +148,7 @@ pub(crate) fn terminal_write(
 /// Returns a message if there is no such terminal, the state lock is poisoned,
 /// or the resize fails.
 #[tauri::command]
+#[specta::specta]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Tauri command handlers receive managed State by value"
@@ -177,6 +176,7 @@ pub(crate) fn terminal_resize(
 /// Returns a message if the state lock is poisoned, the blocking task fails, or
 /// the session fails to terminate.
 #[tauri::command]
+#[specta::specta]
 pub(crate) async fn terminal_close(
     state: State<'_, TerminalManager>,
     id: u64,

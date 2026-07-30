@@ -35,11 +35,18 @@ regex = "1"
 url = "2"
 tauri-plugin-dialog = "2"
 # `unstable` unlocks the multi-webview API (`Window::add_child`) used to embed
-# the native browser webview as a child of the main window.
-tauri = { version = "2", features = ["unstable"] }
+# the native browser webview as a child of the main window; `specta` lets
+# `tauri-specta` collect the command surface for typed binding generation.
+tauri = { version = "2", features = ["unstable", "specta"] }
 tauri-build = { version = "2" }
-specta = { version = "=2.0.0-rc.25", features = ["derive"] }
-tauri-specta = { version = "=2.0.0-rc.25", features = ["derive"] }
+# `serde_json` adds the `specta::Type` impl for `serde_json::Value` (the
+# `browser_eval` return type); `derive` supplies the `specta::Type` macro.
+specta = { version = "=2.0.0-rc.25", features = ["derive", "serde_json"] }
+# `typescript` enables the TypeScript exporter; `derive` supplies the `Event`
+# derive macro used for the typed event surface.
+tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }
+# The TypeScript language backend `tauri-specta` exports through.
+specta-typescript = { version = "0.0.12" }
 # WebView2 control over the Chrome DevTools Protocol (Windows only). These match
 # the versions Tauri/wry already resolve, so `PlatformWebview::controller` and
 # these bindings share one `ICoreWebView2` type. `windows` supplies the

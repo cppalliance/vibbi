@@ -26,6 +26,8 @@ tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 specta.workspace = true
+tauri-specta.workspace = true
+specta-typescript.workspace = true
 url.workspace = true
 
 # The CDP-over-COM browser control path is Windows-only; on other targets the

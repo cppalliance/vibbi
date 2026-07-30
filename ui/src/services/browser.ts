@@ -7,9 +7,9 @@
 // Every call is wrapped so that running outside Tauri (a plain browser preview
 // or a unit test) degrades to a console warning rather than throwing - the same
 // pattern the filesystem service uses.
-import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { type UnlistenFn } from "@tauri-apps/api/event";
 
+import { commands, events } from "../bindings";
 import type { NavState } from "../browser/navState";
 import { getDockApi } from "./dock";
 
@@ -21,9 +21,6 @@ export interface PanelRect {
   readonly width: number;
   readonly height: number;
 }
-
-// The Tauri event name the backend emits navigation-state snapshots on.
-const NAV_STATE_EVENT = "browser://nav-state";
 
 // The page a freshly opened browser panel loads.
 export const DEFAULT_HOME_URL = "https://duckduckgo.com/";
@@ -40,7 +37,7 @@ export async function createBrowser(
   rect: PanelRect,
 ): Promise<void> {
   try {
-    await invoke("browser_create", { panelId, url, rect });
+    await commands.browserCreate(panelId, url, rect);
   } catch (err) {
     console.warn("browser_create failed", err);
   }
@@ -49,7 +46,7 @@ export async function createBrowser(
 // Destroys the native browser webview for `panelId`.
 export async function destroyBrowser(panelId: string): Promise<void> {
   try {
-    await invoke("browser_destroy", { panelId });
+    await commands.browserDestroy(panelId);
   } catch (err) {
     console.warn("browser_destroy failed", err);
   }
@@ -59,7 +56,7 @@ export async function destroyBrowser(panelId: string): Promise<void> {
 // search query when the input is not a URL - the backend decides).
 export async function navigateBrowser(panelId: string, input: string): Promise<void> {
   try {
-    await invoke("browser_navigate", { panelId, input });
+    await commands.browserNavigate(panelId, input);
   } catch (err) {
     console.warn("browser_navigate failed", err);
   }
@@ -68,7 +65,7 @@ export async function navigateBrowser(panelId: string, input: string): Promise<v
 // Moves the `panelId` webview back one entry in its history.
 export async function browserBack(panelId: string): Promise<void> {
   try {
-    await invoke("browser_back", { panelId });
+    await commands.browserBack(panelId);
   } catch (err) {
     console.warn("browser_back failed", err);
   }
@@ -77,7 +74,7 @@ export async function browserBack(panelId: string): Promise<void> {
 // Moves the `panelId` webview forward one entry in its history.
 export async function browserForward(panelId: string): Promise<void> {
   try {
-    await invoke("browser_forward", { panelId });
+    await commands.browserForward(panelId);
   } catch (err) {
     console.warn("browser_forward failed", err);
   }
@@ -86,7 +83,7 @@ export async function browserForward(panelId: string): Promise<void> {
 // Reloads the current page in the `panelId` webview.
 export async function browserReload(panelId: string): Promise<void> {
   try {
-    await invoke("browser_reload", { panelId });
+    await commands.browserReload(panelId);
   } catch (err) {
     console.warn("browser_reload failed", err);
   }
@@ -95,7 +92,7 @@ export async function browserReload(panelId: string): Promise<void> {
 // Stops the in-progress load in the `panelId` webview.
 export async function browserStop(panelId: string): Promise<void> {
   try {
-    await invoke("browser_stop", { panelId });
+    await commands.browserStop(panelId);
   } catch (err) {
     console.warn("browser_stop failed", err);
   }
@@ -104,7 +101,7 @@ export async function browserStop(panelId: string): Promise<void> {
 // Repositions and resizes the `panelId` webview to track its panel's rectangle.
 export async function setBrowserBounds(panelId: string, rect: PanelRect): Promise<void> {
   try {
-    await invoke("browser_set_bounds", { panelId, rect });
+    await commands.browserSetBounds(panelId, rect);
   } catch (err) {
     console.warn("browser_set_bounds failed", err);
   }
@@ -113,7 +110,7 @@ export async function setBrowserBounds(panelId: string, rect: PanelRect): Promis
 // Shows or hides the `panelId` webview, following its panel-tab's visibility.
 export async function setBrowserVisible(panelId: string, visible: boolean): Promise<void> {
   try {
-    await invoke("browser_set_visible", { panelId, visible });
+    await commands.browserSetVisible(panelId, visible);
   } catch (err) {
     console.warn("browser_set_visible failed", err);
   }
@@ -127,7 +124,7 @@ export async function onNavState(
   onState: (state: NavState) => void,
 ): Promise<UnlistenFn> {
   try {
-    return await listen<NavState>(NAV_STATE_EVENT, (event) => {
+    return await events.browserNavState.listen((event) => {
       if (event.payload.panelId === panelId) {
         onState(event.payload);
       }
