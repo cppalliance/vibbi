@@ -45,6 +45,7 @@ import { keywordCompletions } from "./completion";
 import type { EditorDocument } from "./documents";
 import { languageExtension } from "./languageSupport";
 import { selectAllOccurrencesKeymap } from "./multiSelect";
+import { rainbowBrackets } from "./rainbowBrackets";
 import { darkTheme } from "./theme";
 
 // Options for creating a view. `onChange` is called with the new full text
@@ -71,6 +72,7 @@ function baseExtensions(): Extension[] {
     crosshairCursor(),
     indentOnInput(),
     bracketMatching(),
+    rainbowBrackets(),
     closeBrackets(),
     highlightActiveLine(),
     highlightSelectionMatches(),

@@ -161,6 +161,27 @@ const chrome = EditorView.theme(
       backgroundColor: ACTIVE_LINE_GUTTER,
       color: FG,
     },
+    // Bracket-pair colorization (rainbow brackets): depth classes emitted by
+    // `rainbowBrackets.ts` resolve to the `--editor-bracket-*` tokens so the
+    // palette stays token-driven and theme-switchable.
+    ".cm-bracket-depth-0": { color: "var(--editor-bracket-1)" },
+    ".cm-bracket-depth-1": { color: "var(--editor-bracket-2)" },
+    ".cm-bracket-depth-2": { color: "var(--editor-bracket-3)" },
+    ".cm-bracket-depth-3": { color: "var(--editor-bracket-4)" },
+    ".cm-bracket-depth-4": { color: "var(--editor-bracket-5)" },
+    ".cm-bracket-depth-5": { color: "var(--editor-bracket-6)" },
+    ".cm-bracket-unexpected": {
+      color: "var(--editor-bracket-unexpected)",
+      fontWeight: "bold",
+    },
+    // Caret-adjacent matched pair from `bracketMatching()`, themed to tokens.
+    "&.cm-focused .cm-matchingBracket, .cm-matchingBracket": {
+      backgroundColor: "var(--editor-bracket-match-bg)",
+      outline: "1px solid var(--editor-bracket-match-border)",
+    },
+    ".cm-nonmatchingBracket": {
+      color: "var(--editor-bracket-unexpected)",
+    },
     ".cm-searchMatch": {
       backgroundColor: MATCH_BG,
       outline: `1px solid ${BORDER}`,

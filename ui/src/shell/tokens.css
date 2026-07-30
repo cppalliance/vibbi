@@ -136,6 +136,22 @@
   --warning: #f1b467;
   --error: #e34671;
 
+  /* --- Editor bracket-pair colorization (rainbow brackets) ---------------
+     Depth-cycling colours for matched bracket pairs. VS Code's default
+     editorBracketHighlight palette is gold / orchid / light-blue cycling;
+     it is extended here with three Anysphere-tuned hues for deeper nesting.
+     `theme.ts` references these by var(); the plugin only emits depth classes
+     and never a raw colour. Match tokens tint the caret-adjacent pair. */
+  --editor-bracket-1: #ffd700;
+  --editor-bracket-2: #da70d6;
+  --editor-bracket-3: #179fff;
+  --editor-bracket-4: #83d6c5;
+  --editor-bracket-5: #efb080;
+  --editor-bracket-6: #aa9bf5;
+  --editor-bracket-unexpected: #e34671;
+  --editor-bracket-match-bg: rgba(var(--base), 0.1);
+  --editor-bracket-match-border: rgba(var(--base), 0.35);
+
   --scrollbar: rgba(103, 103, 103, 0.31);
   --scrollbar-hover: rgba(103, 103, 103, 1);
   --scrollbar-active: rgba(103, 103, 103, 1);
@@ -215,6 +231,16 @@
   --accent: #4c7899;
   --accent-hover: #5983a3;
   --on-accent: #ffffff;
+
+  /* Bracket-pair colours: VS Code's light-theme editorBracketHighlight
+     defaults, extended with tuned hues; match tokens track `--base`. */
+  --editor-bracket-1: #0431fa;
+  --editor-bracket-2: #319331;
+  --editor-bracket-3: #7b3814;
+  --editor-bracket-4: #0a7b83;
+  --editor-bracket-5: #a1571e;
+  --editor-bracket-6: #6f42c1;
+  --editor-bracket-unexpected: #b52e31;
 
   --scrollbar: rgba(var(--base), 0.16);
   --scrollbar-hover: rgba(var(--base), 0.28);
