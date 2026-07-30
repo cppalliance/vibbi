@@ -12,6 +12,7 @@ import type { EditorView } from "@codemirror/view";
 import { DocumentStore, type EditorDocument } from "../editor/documents";
 import { revealPosition } from "../editor/editorView";
 import { detectLanguageId, type LanguageId } from "../editor/language";
+import { unregisterView, viewForDoc } from "../editor/viewSync";
 import { getDockApi } from "./dock";
 import { editorGroupTarget } from "./editorGroup";
 import { restoredEditorContent } from "./editorRestore";
@@ -23,30 +24,27 @@ import { basename } from "./path";
 // The single open-document model the whole app shares.
 export const documents = new DocumentStore();
 
-// Live CodeMirror views keyed by document id. The panel renderer registers a
-// view on init and unregisters it on dispose, so this maps a document to the
-// view currently showing it - used to reveal a line/column when opening a
-// search result. It holds only mounted views, so a closed tab leaves no entry.
-const editorViews = new Map<string, EditorView>();
+// The live views per document are tracked by the viewSync module, which also
+// mirrors edits between a document's views when it is split across groups. These
+// re-exports keep the panel renderer's call sites (register on mount, unregister
+// on teardown) pointed at one place.
+export { registerView as registerEditorView } from "../editor/viewSync";
 
-// Records the live view for `docId`. Called by the editor panel on mount.
-export function registerEditorView(docId: string, view: EditorView): void {
-  editorViews.set(docId, view);
+// Drops a view for `docId` (the panel renderer passes the exact view, since a
+// split document has several). Returns nothing; close-on-last-panel is driven by
+// the panel bookkeeping below, not the view count.
+export function unregisterEditorView(docId: string, view: EditorView): void {
+  unregisterView(docId, view);
 }
 
-// Drops the view for `docId`. Called by the editor panel on teardown.
-export function unregisterEditorView(docId: string): void {
-  editorViews.delete(docId);
-}
-
-// Scrolls the view bound to `docId` to (`line`, `column`) when both are given
-// and the view is mounted. A no-op otherwise (no target, or the view is not
-// live yet), so callers can pass optional coordinates unconditionally.
+// Scrolls a live view of `docId` to (`line`, `column`) when both are given and a
+// view is mounted. A no-op otherwise (no target, or no live view yet), so
+// callers can pass optional coordinates unconditionally.
 function revealInEditor(docId: string, line?: number, column?: number): void {
   if (line === undefined) {
     return;
   }
-  const view = editorViews.get(docId);
+  const view = viewForDoc(docId);
   if (view) {
     revealPosition(view, line, column ?? 1);
   }
@@ -126,6 +124,17 @@ export function resolvePanelDocument(
       return existing;
     }
   }
+  // A restored panel whose file is already open (its split sibling mounted
+  // first, or the file was reopened) binds to that same document instead of
+  // opening a second copy, so a restored split shares one buffer and stays in
+  // sync rather than diverging into two independent editors of one file.
+  if (params.path) {
+    const byPath = documents.findByPath(params.path);
+    if (byPath) {
+      panelToDoc.set(panelId, byPath.id);
+      return byPath;
+    }
+  }
   const doc = documents.open({
     title: params.title,
     languageId: params.languageId,
@@ -152,9 +161,16 @@ export function attachEditorTracking(api: DockviewApi): () => void {
   });
   const removeSub = api.onDidRemovePanel((panel) => {
     const docId = panelToDoc.get(panel.id);
-    if (docId) {
+    if (!docId) {
+      return;
+    }
+    panelToDoc.delete(panel.id);
+    // Close the document only when its LAST panel is removed: a split shows one
+    // document in several panels, and closing one split should not dispose the
+    // shared buffer while another view of it is still open.
+    const stillOpen = [...panelToDoc.values()].some((id) => id === docId);
+    if (!stillOpen) {
       documents.close(docId);
-      panelToDoc.delete(panel.id);
     }
   });
   return () => {
@@ -185,18 +201,21 @@ export function tabTitle(docId: string): string {
   return documents.isDirty(docId) ? `\u25CF ${doc.title}` : doc.title;
 }
 
-// Updates a document's Dockview tab title to reflect its current dirty state.
-// A no-op when the dock is not mounted or the document has no open panel.
+// Updates a document's Dockview tab title to reflect its current dirty state,
+// across EVERY panel showing it (a split document has more than one), so the
+// dirty bullet clears from all of a file's tabs on save. A no-op when the dock
+// is not mounted.
 export function refreshTabTitle(docId: string): void {
   const api = getDockApi();
   if (!api) {
     return;
   }
-  const panelId = panelIdForDoc(docId);
-  if (!panelId) {
-    return;
+  const title = tabTitle(docId);
+  for (const [panelId, boundDocId] of panelToDoc) {
+    if (boundDocId === docId) {
+      api.getPanel(panelId)?.api.setTitle(title);
+    }
   }
-  api.getPanel(panelId)?.api.setTitle(tabTitle(docId));
 }
 
 // Opens the file at `path` in an editor tab with its real content and detected
@@ -278,6 +297,49 @@ export function closeActiveEditor(): boolean {
     return false;
   }
   api.removePanel(active);
+  return true;
+}
+
+// A monotonic suffix keeping split panel ids unique: a split shows the same
+// document as its source, so it cannot reuse the `editor:<docId>` id.
+let splitSeq = 0;
+
+// Splits the active editor, opening a second view of its document in a new group
+// beside the current one (`right`) or below it (`below`). Both views share the
+// document, so edits in one mirror into the other (see editor/viewSync.ts) while
+// each keeps its own cursor. Returns whether a split was made - false when the
+// dock is absent or the active panel is not an editor (nothing to split). This
+// is the Split Editor (Ctrl+\) command.
+export function splitActiveEditor(direction: "right" | "below"): boolean {
+  const api = getDockApi();
+  if (!api) {
+    return false;
+  }
+  const active = api.activePanel;
+  if (!active || !isEditorPanelId(active.id)) {
+    return false;
+  }
+  const docId = panelToDoc.get(active.id);
+  const doc = docId ? documents.get(docId) : undefined;
+  if (!doc) {
+    return false;
+  }
+  const panelId = `${EDITOR_PANEL_PREFIX}${doc.id}#${(splitSeq += 1)}`;
+  panelToDoc.set(panelId, doc.id);
+  const params: EditorPanelParams = {
+    languageId: doc.languageId,
+    title: doc.title,
+    path: doc.path,
+  };
+  api.addPanel({
+    id: panelId,
+    component: "editor",
+    // Reflect the document's current dirty state so the new split tab matches
+    // its sibling immediately (params.title stays the plain name for restore).
+    title: tabTitle(doc.id),
+    params: { ...params },
+    position: { referenceGroup: active.group.id, direction },
+  });
   return true;
 }
 

@@ -14,6 +14,7 @@ import {
   newUntitledDocument,
   openFile,
   saveActiveDocument,
+  splitActiveEditor,
 } from "../services/editor";
 import { addFolder, listFiles, roots } from "../services/fs";
 import { fileQuickPickItem, filterFilesByPath } from "../services/quickOpenFiles";
@@ -133,6 +134,27 @@ export function registerBuiltinCommands(): void {
       category: "View",
       keybinding: "Ctrl+B",
       run: () => toggleSideBar(),
+    },
+    {
+      id: "workbench.action.splitEditorRight",
+      title: "Split Editor Right",
+      category: "View",
+      keybinding: "Ctrl+\\",
+      run: () => {
+        if (!splitActiveEditor("right")) {
+          notifyInfo("No editor to split");
+        }
+      },
+    },
+    {
+      id: "workbench.action.splitEditorDown",
+      title: "Split Editor Down",
+      category: "View",
+      run: () => {
+        if (!splitActiveEditor("below")) {
+          notifyInfo("No editor to split");
+        }
+      },
     },
     {
       id: "view.resetLayout",

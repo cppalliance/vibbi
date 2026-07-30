@@ -55,6 +55,7 @@ import { rainbowBrackets } from "./rainbowBrackets";
 import { rulers } from "./rulers";
 import { languageSnippets } from "./snippets";
 import { darkTheme } from "./theme";
+import { mirrorDocChange } from "./viewSync";
 
 // Options for creating a view. `onChange` is called with the new full text
 // whenever the document changes, so the caller can keep its model in step;
@@ -147,15 +148,17 @@ export function createEditorView(
   extensions.push(autocompletion({ override: completionSources }));
 
   const { onChange } = options;
-  if (onChange) {
-    extensions.push(
-      EditorView.updateListener.of((update) => {
-        if (update.docChanged) {
-          onChange(update.state.doc.toString());
-        }
-      }),
-    );
-  }
+  extensions.push(
+    EditorView.updateListener.of((update) => {
+      if (!update.docChanged) {
+        return;
+      }
+      onChange?.(update.state.doc.toString());
+      // Mirror the edit into any other views of the same document (a split), so
+      // the views never diverge. A no-op for an unsplit document.
+      mirrorDocChange(doc.id, update);
+    }),
+  );
 
   return new EditorView({
     parent,

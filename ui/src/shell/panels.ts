@@ -106,10 +106,10 @@ class EditorPanel implements IContentRenderer {
 
   dispose(): void {
     window.clearTimeout(this.gitTimer);
-    if (this.docId) {
-      unregisterEditorView(this.docId);
-      this.docId = null;
+    if (this.docId && this.view) {
+      unregisterEditorView(this.docId, this.view);
     }
+    this.docId = null;
     this.view?.destroy();
     this.view = null;
   }

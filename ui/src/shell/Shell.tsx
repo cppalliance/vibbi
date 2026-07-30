@@ -21,7 +21,12 @@ import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import { setSidebarTitle } from "../services/dock";
-import { closeActiveEditor, newUntitledDocument, saveActiveDocument } from "../services/editor";
+import {
+  closeActiveEditor,
+  newUntitledDocument,
+  saveActiveDocument,
+  splitActiveEditor,
+} from "../services/editor";
 import { newTerminalPanel, splitTerminalPanel } from "../services/terminal";
 import { initTheme } from "../services/theme";
 import { activeView, showView, toggleSideBar, viewLabel } from "../services/workbench";
@@ -83,6 +88,12 @@ export default function Shell(): JSX.Element {
       } else if (ctrl && !event.shiftKey && (event.key === "W" || event.key === "w")) {
         event.preventDefault();
         closeActiveEditor();
+      } else if (ctrl && !event.shiftKey && event.key === "\\") {
+        // Split Editor (VS Code / Cursor `Ctrl+\`): a second view of the active
+        // editor's document, side by side. Excludes Shift so `Ctrl+Shift+\`
+        // (jump to matching bracket, a later binding) stays free.
+        event.preventDefault();
+        splitActiveEditor("right");
       } else if (ctrl && (event.key === "=" || event.key === "+")) {
         // `Ctrl+=`, `Ctrl++`, and `Ctrl+Shift+=` (which yields "+" on many
         // layouts) are all the same "zoom in" intent.
