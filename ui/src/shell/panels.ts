@@ -10,6 +10,7 @@ import type {
 import type { EditorView } from "@codemirror/view";
 
 import { createEditorView } from "../editor/editorView";
+import { refreshGitGutter } from "../editor/gitGutter";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
 import SideBar from "./SideBar";
 import { SolidPanel } from "./SolidPanel";
@@ -54,6 +55,10 @@ class EditorPanel implements IContentRenderer {
   private readonly root: HTMLElement;
   private view: EditorView | null = null;
   private docId: string | null = null;
+  // The file path backing this editor (undefined for an untitled buffer) and a
+  // debounce timer for recomputing the git gutter as the buffer is edited.
+  private path: string | undefined;
+  private gitTimer: number | undefined;
 
   constructor() {
     this.root = document.createElement("div");
@@ -69,18 +74,38 @@ class EditorPanel implements IContentRenderer {
     const doc = resolvePanelDocument(params.api.id, panelParams);
     const panelApi = params.api;
     this.docId = doc.id;
+    this.path = doc.path;
     this.view = createEditorView(this.root, doc, {
       onChange: (content) => {
         documents.updateContent(doc.id, content);
         // Reflect the dirty state in the tab title as the user types.
         panelApi.setTitle(tabTitle(doc.id));
+        // Recompute the git gutter after edits settle.
+        this.scheduleGitRefresh();
       },
     });
     // Publish the live view so a search result can scroll it into position.
     registerEditorView(doc.id, this.view);
+    // Seed the git gutter from the file's current state.
+    this.refreshGit();
+  }
+
+  // Debounces a git-gutter recompute so a burst of keystrokes triggers one diff.
+  private scheduleGitRefresh(): void {
+    window.clearTimeout(this.gitTimer);
+    this.gitTimer = window.setTimeout(() => this.refreshGit(), 400);
+  }
+
+  // Recomputes the git gutter for the backing file, if any. A no-op for an
+  // untitled buffer (no path to diff).
+  private refreshGit(): void {
+    if (this.view && this.path) {
+      void refreshGitGutter(this.view, this.path);
+    }
   }
 
   dispose(): void {
+    window.clearTimeout(this.gitTimer);
     if (this.docId) {
       unregisterEditorView(this.docId);
       this.docId = null;

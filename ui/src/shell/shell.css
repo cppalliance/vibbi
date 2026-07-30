@@ -794,6 +794,33 @@ body,
   color: var(--vibbi-fg-dim);
 }
 
+/* Git gutter change bars: a thin dedicated gutter left of the line numbers. */
+.cm-git-gutter {
+  width: 3px;
+  padding: 0;
+}
+
+.cm-git-change {
+  width: 3px;
+  height: 100%;
+}
+
+.cm-git-added {
+  background: var(--editor-git-added);
+}
+
+.cm-git-modified {
+  background: var(--editor-git-modified);
+}
+
+/* A deletion has no line height of its own, so it reads as a short marker at
+   the top of the adjacent line. */
+.cm-git-deleted {
+  height: 0;
+  border-top: 3px solid var(--editor-git-deleted);
+  border-bottom: 3px solid transparent;
+}
+
 /* Modal confirmation (delete, and any other are-you-sure flow) */
 .vibbi-confirm {
   width: min(420px, 90vw);

@@ -257,6 +257,20 @@ impl Workspace {
         trash::delete(&target).map_err(|err| Error::Trash(err.to_string()))
     }
 
+    /// Validates `path` against the permitted roots, returning its resolved
+    /// canonical location or a typed error.
+    ///
+    /// The public entry point to the containment check for callers (e.g. the
+    /// git-diff command) that need a validated path to hand to another
+    /// subsystem without performing a read, write, or listing themselves.
+    ///
+    /// # Errors
+    /// Returns [`Error::PathEscapesRoot`] if `path` resolves outside every
+    /// root, or [`Error::PathNotFound`]/[`Error::Io`] if it cannot be resolved.
+    pub fn resolve(&self, path: &Path) -> Result<PathBuf, Error> {
+        self.resolve_within_roots(path)
+    }
+
     /// Resolves `path` to a canonical location confirmed inside a permitted
     /// root, or fails with a typed error.
     ///

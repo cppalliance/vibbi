@@ -174,6 +174,12 @@
   --editor-minimap-overlay: rgba(var(--base), 0.14);
   --editor-minimap-shadow: rgba(0, 0, 0, 0.5);
 
+  /* Git gutter change bars (added / modified / deleted), mirroring VS Code's
+     editorGutter.*Background so a diff reads at a glance. */
+  --editor-git-added: #2ea043;
+  --editor-git-modified: #0c7bdc;
+  --editor-git-deleted: #f14c4c;
+
   --scrollbar: rgba(103, 103, 103, 0.31);
   --scrollbar-hover: rgba(103, 103, 103, 1);
   --scrollbar-active: rgba(103, 103, 103, 1);
@@ -273,6 +279,11 @@
   /* Minimap overlay/shadow tuned for the light surface. */
   --editor-minimap-overlay: rgba(var(--base), 0.12);
   --editor-minimap-shadow: rgba(0, 0, 0, 0.2);
+
+  /* Git gutter change bars tuned for the light surface. */
+  --editor-git-added: #2da042;
+  --editor-git-modified: #005fb8;
+  --editor-git-deleted: #e51400;
 
   --scrollbar: rgba(var(--base), 0.16);
   --scrollbar-hover: rgba(var(--base), 0.28);

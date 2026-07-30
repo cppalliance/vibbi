@@ -22,6 +22,7 @@ fn main() {
             "add_folder",
             "search_workspace",
             "list_files",
+            "git_diff",
             "browser_create",
             "browser_destroy",
             "browser_navigate",

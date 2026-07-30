@@ -13,6 +13,7 @@
 
 pub mod chat;
 pub mod files;
+pub mod git;
 pub mod layout;
 pub mod search;
 pub mod settings;

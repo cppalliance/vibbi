@@ -169,6 +169,19 @@ export const commands = {
 	 */
 	listFiles: () => __TAURI_INVOKE<string[]>("list_files"),
 	/**
+	 *  Diffs the editor `content` of the file at `path` against its git HEAD blob,
+	 *  returning the changed line runs for the gutter change bars.
+	 * 
+	 *  `path` is validated against the permitted roots before the repository is
+	 *  touched. A file outside any git repository yields no changes (an empty list)
+	 *  rather than an error, so the gutter is simply absent there.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, the path escapes the roots,
+	 *  or the diff fails for a reason other than "not a repository".
+	 */
+	gitDiff: (path: string, content: string) => __TAURI_INVOKE<GitLineChange[]>("git_diff", { path, content }),
+	/**
 	 *  Creates the native browser webview for `panel_id` over `rect`, loading the
 	 *  resolved `url`, and registers its session.
 	 * 
@@ -588,6 +601,31 @@ export type FileMatches = {
  *  name so it is unchanged from earlier milestones.
  */
 export type FsChangeEvent = ChangeEvent;
+
+/**  How a run of lines changed relative to the file's HEAD version. */
+export type GitChangeKind = 
+/**  Lines present in the buffer but not in HEAD. */
+"added" | 
+/**  Lines that differ from HEAD. */
+"modified" | 
+/**  Lines removed relative to HEAD (the run marks the adjacent buffer line). */
+"deleted";
+
+/**
+ *  A contiguous run of changed lines, in 1-based buffer (new-file) line numbers.
+ * 
+ *  `start` and `end` are inclusive. For [`GitChangeKind::Deleted`] the run is a
+ *  single line (`start == end`) adjacent to where lines were removed, since the
+ *  removed lines have no position in the buffer.
+ */
+export type GitLineChange = {
+	/**  The kind of change. */
+	kind: GitChangeKind,
+	/**  The 1-based first changed line. */
+	start: number,
+	/**  The 1-based last changed line (inclusive). */
+	end: number,
+};
 
 /**
  *  A snapshot of an embedded browser's navigation state.

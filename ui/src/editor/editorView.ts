@@ -47,6 +47,7 @@ import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 
 import { keywordCompletions } from "./completion";
 import type { EditorDocument } from "./documents";
+import { gitGutter } from "./gitGutter";
 import { languageExtension } from "./languageSupport";
 import { minimap } from "./minimap";
 import { selectAllOccurrencesKeymap } from "./multiSelect";
@@ -68,6 +69,8 @@ export interface CreateEditorViewOptions {
 // Ctrl+F for search). Language and theme are layered on per document.
 function baseExtensions(): Extension[] {
   return [
+    // Git change bars, in their own gutter to the left of the line numbers.
+    gitGutter(),
     lineNumbers(),
     highlightActiveLineGutter(),
     highlightSpecialChars(),

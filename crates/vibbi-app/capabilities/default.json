@@ -34,6 +34,7 @@
     "allow-add-folder",
     "allow-search-workspace",
     "allow-list-files",
+    "allow-git-diff",
     "allow-browser-create",
     "allow-browser-destroy",
     "allow-browser-navigate",

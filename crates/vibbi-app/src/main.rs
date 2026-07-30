@@ -22,6 +22,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_specta::Event;
 use vibbi_core::AppInfo;
+use vibbi_fs::git::{GitError, GitLineChange};
 use vibbi_fs::search::{SearchOptions, SearchResults};
 use vibbi_fs::watcher::{ChangeEvent, RootWatcher};
 use vibbi_fs::workspace::{self, DirEntry, Workspace, WorkspaceRoot};
@@ -377,6 +378,39 @@ fn list_files(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     Ok(vibbi_fs::files::list_files(&roots, None))
 }
 
+/// Diffs the editor `content` of the file at `path` against its git HEAD blob,
+/// returning the changed line runs for the gutter change bars.
+///
+/// `path` is validated against the permitted roots before the repository is
+/// touched. A file outside any git repository yields no changes (an empty list)
+/// rather than an error, so the gutter is simply absent there.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, the path escapes the roots,
+/// or the diff fails for a reason other than "not a repository".
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path and content arguments to owned Strings"
+)]
+fn git_diff(
+    state: State<'_, AppState>,
+    path: String,
+    content: String,
+) -> Result<Vec<GitLineChange>, String> {
+    let resolved = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.resolve(Path::new(&path)).map_err(|e| e.to_string())?
+    };
+    match vibbi_fs::git::diff_against_head(&resolved, &content) {
+        Ok(changes) => Ok(changes),
+        // A file not under git is normal, not an error: show no gutter.
+        Err(GitError::NotARepository) => Ok(Vec::new()),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
 /// Opens a folder picker and adds the chosen folder as a workspace root.
 ///
 /// A cancelled picker leaves the workspace unchanged. On success the new root's
@@ -457,6 +491,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             add_folder,
             search_workspace,
             list_files,
+            git_diff,
             browser::browser_create,
             browser::browser_destroy,
             browser::browser_navigate,
@@ -597,7 +632,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 40] = [
+    const ALL_COMMANDS: [&str; 41] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -614,6 +649,7 @@ mod tests {
         "add_folder",
         "search_workspace",
         "list_files",
+        "git_diff",
         "browser_create",
         "browser_destroy",
         "browser_navigate",
