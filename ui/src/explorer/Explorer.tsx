@@ -5,12 +5,19 @@
 // subscription re-lists the currently expanded directories when the backend
 // reports changes, so the tree tracks disk without a manual refresh.
 //
+// The visible (expanded) tree is flattened into one linear row list and drawn
+// through a virtualizer, so a directory with thousands of entries only mounts
+// the rows on screen (plus a small overscan) while a spacer preserves the full
+// scroll height. The scroll container is the side-bar body that already wraps
+// this view, so the tree keeps its existing overflow and styling.
+//
 // The tree state (which directories are expanded, and the cached children per
 // path) lives in two module-local signals here rather than a store: the surface
 // is small and the Explorer is the only reader, keeping the reactive footprint
 // lean. The set of roots is shared reactive state from the fs service.
-import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import type { UnlistenFn } from "@tauri-apps/api/event";
+import { createVirtualizer } from "@tanstack/solid-virtual";
 
 import { openFile } from "../services/editor";
 import {
@@ -23,12 +30,18 @@ import {
 } from "../services/fs";
 import { iconForEntry } from "./icons";
 import { iconSvg } from "./iconSvgs";
+import { flattenVisibleTree, type TreeRow } from "./tree";
 
 // Directory paths currently expanded in the tree.
 const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set());
 // Cached children per directory path, populated on first expand and refreshed
 // on watcher events.
 const [children, setChildren] = createSignal<Readonly<Record<string, DirEntry[]>>>({});
+
+// Estimated row height in CSS pixels, refined to the real height by the
+// virtualizer's per-row measurement so the estimate never affects layout: rows
+// are single-line (label ellipsizes) and uniform, so one measurement is exact.
+const ROW_ESTIMATE = 22;
 
 // Loads (or reloads) the children of `path` into the cache.
 async function loadChildren(path: string): Promise<void> {
@@ -63,60 +76,87 @@ async function reloadExpanded(): Promise<void> {
 }
 
 // One tree row: a directory (with an expand chevron) or a file (which opens on
-// click). Rendered recursively for expanded directories.
-function TreeNode(props: { entry: DirEntry; depth: number }) {
-  const isExpanded = () => expanded().has(props.entry.path);
-  const kids = () => children()[props.entry.path] ?? [];
-  const indent = () => `${props.depth * 12 + 8}px`;
+// click). Positioned absolutely at its virtual offset and measured in place.
+function TreeNodeRow(props: {
+  row: TreeRow;
+  index: number;
+  start: number;
+  measure: (el: Element | null) => void;
+}) {
+  const entry = () => props.row.entry;
+  const isExpanded = () => expanded().has(entry().path);
+  const indent = () => `${props.row.depth * 12 + 8}px`;
 
   const onClick = () => {
-    if (props.entry.isDir) {
-      void toggleDir(props.entry.path);
+    if (entry().isDir) {
+      void toggleDir(entry().path);
     } else {
-      void openFile(props.entry.path);
+      void openFile(entry().path);
     }
   };
 
   // The material-icon-theme glyph for this entry (folder icons track the
   // open/closed state), rendered as inline SVG so it keeps its material colors.
   const fileIconMarkup = () => {
-    const { name, isDir } = props.entry;
+    const { name, isDir } = entry();
     const open = isDir && isExpanded();
     const iconId = iconForEntry(name, isDir, open);
     return iconSvg(iconId, isDir ? (open ? "folder-open" : "folder") : "file");
   };
 
   return (
-    <>
-      <button
-        type="button"
-        class="vibbi-tree-row"
-        style={{ "padding-left": indent() }}
-        title={props.entry.path}
-        onClick={onClick}
-      >
-        <span class="vibbi-tree-twisty">
-          <Show when={props.entry.isDir}>
-            <i
-              class={`codicon codicon-chevron-${isExpanded() ? "down" : "right"}`}
-              aria-hidden="true"
-            />
-          </Show>
-        </span>
-        {/* eslint-disable-next-line solid/no-innerhtml */}
-        <span class="vibbi-tree-icon" innerHTML={fileIconMarkup()} />
-        <span class="vibbi-tree-label">{props.entry.name}</span>
-      </button>
-      <Show when={props.entry.isDir && isExpanded()}>
-        <For each={kids()}>
-          {(child) => <TreeNode entry={child} depth={props.depth + 1} />}
-        </For>
-      </Show>
-    </>
+    <button
+      type="button"
+      class="vibbi-tree-row"
+      data-index={props.index}
+      ref={props.measure}
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: "100%",
+        transform: `translateY(${props.start}px)`,
+        "padding-left": indent(),
+      }}
+      title={entry().path}
+      onClick={onClick}
+    >
+      <span class="vibbi-tree-twisty">
+        <Show when={entry().isDir}>
+          <i
+            class={`codicon codicon-chevron-${isExpanded() ? "down" : "right"}`}
+            aria-hidden="true"
+          />
+        </Show>
+      </span>
+      {/* eslint-disable-next-line solid/no-innerhtml */}
+      <span class="vibbi-tree-icon" innerHTML={fileIconMarkup()} />
+      <span class="vibbi-tree-label">{entry().name}</span>
+    </button>
   );
 }
 
 export default function Explorer() {
+  // The virtualizer scrolls inside the side-bar body that already wraps this
+  // view. The ref fires before the root is attached to that ancestor, so the
+  // scroll element is resolved lazily from the live DOM each time the
+  // virtualizer asks: solid-virtual reads it again in its onMount, by which
+  // point the closest() lookup succeeds.
+  let explorerEl: HTMLElement | undefined;
+
+  const rows = createMemo(() => flattenVisibleTree(roots(), expanded(), children()));
+
+  const virtualizer = createVirtualizer({
+    get count() {
+      return rows().length;
+    },
+    getScrollElement: () =>
+      explorerEl?.closest<HTMLElement>(".vibbi-sidebar-body") ?? null,
+    estimateSize: () => ROW_ESTIMATE,
+    getItemKey: (index) => rows()[index]?.entry.path ?? index,
+    overscan: 12,
+  });
+
   onMount(() => {
     void refreshRoots();
 
@@ -146,7 +186,12 @@ export default function Explorer() {
   });
 
   return (
-    <div class="vibbi-explorer">
+    <div
+      class="vibbi-explorer"
+      ref={(el) => {
+        explorerEl = el;
+      }}
+    >
       <Show
         when={roots().length > 0}
         fallback={
@@ -162,14 +207,24 @@ export default function Explorer() {
           </div>
         }
       >
-        <For each={roots()}>
-          {(root) => (
-            <TreeNode
-              entry={{ name: root.name, isDir: true, path: root.path }}
-              depth={0}
-            />
-          )}
-        </For>
+        <div
+          style={{ position: "relative", width: "100%", height: `${virtualizer.getTotalSize()}px` }}
+        >
+          <For each={virtualizer.getVirtualItems()}>
+            {(item) => (
+              <Show when={rows()[item.index]}>
+                {(row) => (
+                  <TreeNodeRow
+                    row={row()}
+                    index={item.index}
+                    start={item.start}
+                    measure={virtualizer.measureElement}
+                  />
+                )}
+              </Show>
+            )}
+          </For>
+        </div>
       </Show>
     </div>
   );
