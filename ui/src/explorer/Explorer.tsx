@@ -21,6 +21,8 @@ import {
   roots,
   type DirEntry,
 } from "../services/fs";
+import { iconForEntry } from "./icons";
+import { iconSvg } from "./iconSvgs";
 
 // Directory paths currently expanded in the tree.
 const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set());
@@ -75,6 +77,15 @@ function TreeNode(props: { entry: DirEntry; depth: number }) {
     }
   };
 
+  // The material-icon-theme glyph for this entry (folder icons track the
+  // open/closed state), rendered as inline SVG so it keeps its material colors.
+  const fileIconMarkup = () => {
+    const { name, isDir } = props.entry;
+    const open = isDir && isExpanded();
+    const iconId = iconForEntry(name, isDir, open);
+    return iconSvg(iconId, isDir ? (open ? "folder-open" : "folder") : "file");
+  };
+
   return (
     <>
       <button
@@ -85,10 +96,15 @@ function TreeNode(props: { entry: DirEntry; depth: number }) {
         onClick={onClick}
       >
         <span class="vibbi-tree-twisty">
-          <Show when={props.entry.isDir} fallback={" "}>
-            {isExpanded() ? "\u25BE" : "\u25B8"}
+          <Show when={props.entry.isDir}>
+            <i
+              class={`codicon codicon-chevron-${isExpanded() ? "down" : "right"}`}
+              aria-hidden="true"
+            />
           </Show>
         </span>
+        {/* eslint-disable-next-line solid/no-innerhtml */}
+        <span class="vibbi-tree-icon" innerHTML={fileIconMarkup()} />
         <span class="vibbi-tree-label">{props.entry.name}</span>
       </button>
       <Show when={props.entry.isDir && isExpanded()}>

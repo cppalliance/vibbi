@@ -28,12 +28,13 @@ import { initTheme } from "../services/theme";
 import { activeView, showView, sideBarOpen, toggleSideBar } from "../services/workbench";
 
 // The views the activity bar can select. Only Explorer has real intent for now;
-// the rest are placeholders wired to the same selection mechanism.
+// the rest are placeholders wired to the same selection mechanism. `icon` is a
+// Codicon id (rendered as `codicon codicon-<icon>`), replacing the old emoji.
 const VIEWS = [
-  { id: "explorer", label: "Explorer", icon: "\u{1F5C0}" },
-  { id: "search", label: "Search", icon: "\u{1F50D}" },
-  { id: "scm", label: "Source Control", icon: "\u{1F500}" },
-  { id: "run", label: "Run and Debug", icon: "\u{25B7}" },
+  { id: "explorer", label: "Explorer", icon: "files" },
+  { id: "search", label: "Search", icon: "search" },
+  { id: "scm", label: "Source Control", icon: "source-control" },
+  { id: "run", label: "Run and Debug", icon: "debug-alt" },
 ] as const;
 
 type ViewId = (typeof VIEWS)[number]["id"];
@@ -136,7 +137,7 @@ export default function Shell() {
                 aria-label={view.label}
                 onClick={() => selectView(view.id)}
               >
-                {view.icon}
+                <i class={`codicon codicon-${view.icon}`} aria-hidden="true" />
               </button>
             )}
           </For>
@@ -167,11 +168,21 @@ export default function Shell() {
       </div>
 
       <div class="vibbi-statusbar">
-        <span>vibbi</span>
+        <span class="vibbi-statusbar-item">
+          <i class="codicon codicon-git-branch" aria-hidden="true" />
+          main
+        </span>
+        <span class="vibbi-statusbar-item">
+          <i class="codicon codicon-error" aria-hidden="true" />0
+          <i class="codicon codicon-warning" aria-hidden="true" />0
+        </span>
         <span class="vibbi-statusbar-spacer" />
         <span>Ln 1, Col 1</span>
         <span>UTF-8</span>
         <span>Rust</span>
+        <span class="vibbi-statusbar-item">
+          <i class="codicon codicon-bell" aria-hidden="true" />
+        </span>
       </div>
 
       <QuickOverlay />

@@ -142,6 +142,12 @@ body,
   cursor: pointer;
 }
 
+/* Activity-bar glyphs are Codicons; size them from the rail, color inherits the
+   button's token-driven color (Codicons paint with currentColor). */
+.vibbi-activitybar-btn .codicon {
+  font-size: 22px;
+}
+
 .vibbi-activitybar-btn:hover {
   color: var(--vibbi-fg);
 }
@@ -226,11 +232,33 @@ body,
 }
 
 .vibbi-tree-twisty {
-  display: inline-block;
-  width: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
   flex: 0 0 auto;
   color: var(--vibbi-fg-dim);
-  font-size: 10px;
+}
+
+.vibbi-tree-twisty .codicon {
+  font-size: 16px;
+}
+
+/* File/folder icon from material-icon-theme, rendered as inline SVG so it keeps
+   its own material colors; sized to a fixed 16px box to align tree rows. */
+.vibbi-tree-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.vibbi-tree-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
 .vibbi-tree-label {
@@ -470,6 +498,18 @@ body,
 
 .vibbi-statusbar-spacer {
   flex: 1 1 auto;
+}
+
+/* A status-bar cell that pairs a Codicon glyph with its text; the tight inner
+   gap keeps glyph and label together within the bar's wider item spacing. */
+.vibbi-statusbar-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vibbi-statusbar-item .codicon {
+  font-size: 14px;
 }
 
 /* Menu-bar command button */

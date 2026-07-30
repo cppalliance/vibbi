@@ -34,12 +34,17 @@ import { initialNavState, navButtonState, type NavState } from "./navState";
 // The panel api handed to a renderer (used for title and visibility signals).
 type PanelApi = GroupPanelPartInitParameters["api"];
 
-// Builds a toolbar button with a glyph label and accessible name.
-function toolbarButton(glyph: string, label: string): HTMLButtonElement {
+// Builds a toolbar button carrying a Codicon glyph (by codicon id) and an
+// accessible name. The `<i class="codicon codicon-...">` inherits the button's
+// token-driven color; no CDN, the font ships with the app.
+function toolbarButton(codicon: string, label: string): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "vibbi-browser-btn";
-  button.textContent = glyph;
+  const glyph = document.createElement("i");
+  glyph.className = `codicon codicon-${codicon}`;
+  glyph.setAttribute("aria-hidden", "true");
+  button.appendChild(glyph);
   button.title = label;
   button.setAttribute("aria-label", label);
   return button;
@@ -71,9 +76,9 @@ class BrowserPanel implements IContentRenderer {
     const toolbar = document.createElement("div");
     toolbar.className = "vibbi-browser-toolbar";
 
-    this.backButton = toolbarButton("\u2190", "Back");
-    this.forwardButton = toolbarButton("\u2192", "Forward");
-    this.reloadButton = toolbarButton("\u21BB", "Reload");
+    this.backButton = toolbarButton("arrow-left", "Back");
+    this.forwardButton = toolbarButton("arrow-right", "Forward");
+    this.reloadButton = toolbarButton("refresh", "Reload");
 
     this.urlInput = document.createElement("input");
     this.urlInput.type = "text";
@@ -239,8 +244,12 @@ class BrowserPanel implements IContentRenderer {
     const buttons = navButtonState(nav);
     this.backButton.disabled = buttons.backDisabled;
     this.forwardButton.disabled = buttons.forwardDisabled;
-    this.reloadButton.textContent = buttons.stopReloadMode === "stop" ? "\u2715" : "\u21BB";
-    this.reloadButton.title = buttons.stopReloadMode === "stop" ? "Stop" : "Reload";
+    const stopping = buttons.stopReloadMode === "stop";
+    const reloadGlyph = this.reloadButton.querySelector("i");
+    if (reloadGlyph) {
+      reloadGlyph.className = `codicon codicon-${stopping ? "close" : "refresh"}`;
+    }
+    this.reloadButton.title = stopping ? "Stop" : "Reload";
     this.spinner.classList.toggle("loading", buttons.showSpinner);
 
     if (document.activeElement !== this.urlInput) {
