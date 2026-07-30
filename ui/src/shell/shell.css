@@ -72,8 +72,8 @@ body,
   min-width: 220px;
   padding: var(--vibbi-space-1) 0;
   background: var(--vibbi-overlay);
-  border: 1px solid var(--vibbi-border-strong);
-  border-radius: var(--vibbi-radius-lg);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--vibbi-radius-md);
   box-shadow: var(--vibbi-shadow-menu);
 }
 
@@ -124,9 +124,9 @@ body,
   flex-direction: column;
   align-items: center;
   gap: var(--vibbi-space-1);
-  width: var(--vibbi-activitybar-w);
+  width: var(--activitybar-width);
   padding-top: var(--vibbi-space-2);
-  background: var(--vibbi-surface-raised);
+  background: var(--bg-chrome);
 }
 
 .vibbi-activitybar-btn {
@@ -152,9 +152,11 @@ body,
   color: var(--vibbi-fg);
 }
 
+/* Active tool: the glyph goes full-strength (primary text) and a 2px accent
+   indicator marks the left rail, matching the Anysphere activity bar. */
 .vibbi-activitybar-btn.active {
-  color: var(--vibbi-fg-strong);
-  border-left-color: var(--vibbi-fg-strong);
+  color: var(--text-primary);
+  border-left-color: var(--accent);
 }
 
 /* Primary side bar */
@@ -228,7 +230,13 @@ body,
 }
 
 .vibbi-tree-row:hover {
-  background: var(--vibbi-hover);
+  background: var(--hover-bg);
+}
+
+/* Selected/active tree row carries the heavier selection wash. */
+.vibbi-tree-row.selected,
+.vibbi-tree-row[aria-selected="true"] {
+  background: var(--selection-bg);
 }
 
 .vibbi-tree-twisty {
@@ -546,8 +554,8 @@ body,
   display: flex;
   flex-direction: column;
   background: var(--vibbi-overlay);
-  border: 1px solid var(--vibbi-border-strong);
-  border-radius: var(--vibbi-radius-lg);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--vibbi-radius-md);
   box-shadow: var(--vibbi-shadow-overlay);
   overflow: hidden;
 }
@@ -627,7 +635,7 @@ body,
   gap: 12px;
   padding: 8px 10px;
   background: var(--vibbi-overlay);
-  border: 1px solid var(--vibbi-border-strong);
+  border: 1px solid var(--vibbi-border);
   border-left-width: 3px;
   border-radius: var(--vibbi-radius-md);
   box-shadow: var(--vibbi-shadow-toast);
@@ -690,8 +698,8 @@ body,
   min-width: 180px;
   padding: 4px 0;
   background: var(--vibbi-overlay);
-  border: 1px solid var(--vibbi-border-strong);
-  border-radius: var(--vibbi-radius-lg);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--vibbi-radius-md);
   box-shadow: var(--vibbi-shadow-menu);
   z-index: 1200;
 }
@@ -808,4 +816,117 @@ body,
   flex: 1 1 auto;
   min-height: 0;
   background: transparent;
+}
+
+/* Dockview dock: the dock ships the "abyss" theme, but the whole look is remapped
+   onto the Anysphere tokens here so editor tabs and bottom-panel tabs (Terminal /
+   Problems / Output) match the rest of the chrome. Only variables are overridden;
+   Dockview still owns the dock's layout and behavior. Tabs sit on the chrome
+   background at ~35px with square corners; the visible panel's content matches the
+   editor canvas; the active tab is marked with a 1px accent top border. */
+.dockview-theme-abyss {
+  --dv-group-view-background-color: var(--bg-content);
+  --dv-tabs-and-actions-container-background-color: var(--bg-chrome);
+  --dv-tabs-and-actions-container-height: var(--tab-height);
+  --dv-tabs-and-actions-container-font-size: var(--font-size-ui);
+
+  --dv-activegroup-visiblepanel-tab-background-color: var(--bg-content);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--bg-chrome);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--bg-content);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--bg-chrome);
+
+  --dv-activegroup-visiblepanel-tab-color: var(--text-primary);
+  --dv-activegroup-hiddenpanel-tab-color: var(--text-secondary);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--text-secondary);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--text-placeholder);
+
+  --dv-tab-divider-color: var(--border-subtle);
+  --dv-separator-border: var(--border-subtle);
+  --dv-paneview-header-border-color: var(--border-subtle);
+  --dv-paneview-active-outline-color: var(--accent);
+
+  --dv-icon-hover-background-color: var(--hover-bg);
+  --dv-tabs-container-scrollbar-color: var(--scrollbar);
+  --dv-drag-over-background-color: var(--selection-bg);
+
+  --dv-border-radius: 0px;
+  --dv-tab-border-radius: 0px;
+
+  /* Anysphere keeps chrome shadowless; drop the floating-group elevation. */
+  --dv-floating-box-shadow: none;
+  --dv-floating-border: 1px solid var(--border-subtle);
+}
+
+/* 1px accent top border on the active (visible) tab, in both active and inactive
+   groups; the close affordance and tab hover use the token washes. */
+.dockview-theme-abyss .dv-groupview > .dv-tabs-and-actions-container .dv-tabs-container > .dv-tab.dv-active-tab {
+  position: relative;
+  box-shadow: inset 0 1px 0 0 var(--accent);
+}
+
+.dockview-theme-abyss .dv-tab:hover {
+  background-color: var(--hover-bg);
+}
+
+/* Bottom-panel/void area follows the chrome background. */
+.dockview-theme-abyss .dv-void-container {
+  background-color: var(--bg-chrome);
+}
+
+/* Overlay scrollbars, app-wide (WebKit): no track or arrows, a thin translucent
+   slider that darkens on hover/active. Tokens keep it in step with the theme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-hover);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-active);
+  background-clip: padding-box;
+}
+
+/* No scrollbar buttons/arrows. */
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Tree/side-bar scroll regions keep the slider hidden until the pane is hovered,
+   so a resting Explorer shows no scrollbar track at all. */
+.vibbi-sidebar-body::-webkit-scrollbar-thumb,
+.vibbi-search-results::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+.vibbi-sidebar-body:hover::-webkit-scrollbar-thumb,
+.vibbi-search-results:hover::-webkit-scrollbar-thumb {
+  background: var(--scrollbar);
+  background-clip: padding-box;
+}
+
+.vibbi-sidebar-body:hover::-webkit-scrollbar-thumb:hover,
+.vibbi-search-results:hover::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-hover);
+  background-clip: padding-box;
 }
