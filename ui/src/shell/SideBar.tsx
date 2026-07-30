@@ -14,33 +14,20 @@ import Explorer from "../explorer/Explorer";
 import Search from "../search/Search";
 import { openContextMenu } from "../services/contextMenu";
 import { addFolder } from "../services/fs";
-import { notifyInfo } from "../services/notifications";
-import { showQuickInput } from "../services/quickOpen";
 import { activeView, toggleSideBar, viewLabel } from "../services/workbench";
 import { sideBarViewKind } from "./sidebarPanel";
 
-// A context menu on the side bar: for the Explorer it offers adding a folder to
-// the workspace or creating a file; the collapse item works from any view.
+// A context menu on the side bar's empty area: add a folder to the workspace,
+// or collapse the side bar. Per-entry actions (New File/Folder, Rename, Delete)
+// live on the tree rows themselves (see Explorer.tsx), which know the target
+// directory; a right-click on a row stops propagation so this menu is only the
+// empty-area fallback.
 function onSideBarContextMenu(event: MouseEvent): void {
   openContextMenu(event, [
     {
       id: "explorer.addFolder",
       label: "Add Folder to Workspace...",
       run: () => void addFolder(),
-    },
-    {
-      id: "explorer.newFile",
-      label: "New File...",
-      run: () => {
-        void showQuickInput({
-          prompt: "Name of the new file",
-          placeholder: "example.txt",
-        }).then((name) => {
-          if (name) {
-            notifyInfo(`Would create ${name}`);
-          }
-        });
-      },
     },
     { id: "sep", separator: true },
     {

@@ -21,14 +21,22 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 import { createVirtualizer } from "@tanstack/solid-virtual";
 
 import { openFile } from "../services/editor";
+import { openContextMenu, type ContextMenuItem } from "../services/contextMenu";
 import {
   addFolder,
+  createDir,
+  createFile,
+  deleteToTrash,
   listDir,
   onFsChange,
   refreshRoots,
+  renamePath,
   roots,
   type DirEntry,
 } from "../services/fs";
+import { notifyError } from "../services/notifications";
+import { dirname, joinPath } from "../services/path";
+import { showQuickInput } from "../services/quickOpen";
 import { iconForEntry } from "./icons";
 import { iconSvg } from "./iconSvgs";
 import { flattenVisibleTree, type TreeRow } from "./tree";
@@ -76,6 +84,119 @@ async function reloadExpanded(): Promise<void> {
   await Promise.all([...expanded()].map((path) => loadChildren(path)));
 }
 
+// Expands `path` (if not already) and reloads its children, so a freshly
+// created entry inside it is visible immediately rather than after the
+// debounced watcher reload.
+async function revealDir(path: string): Promise<void> {
+  if (!expanded().has(path)) {
+    const next = new Set(expanded());
+    next.add(path);
+    setExpanded(next);
+  }
+  await loadChildren(path);
+}
+
+// Whether `path` is one of the workspace roots (added via the folder picker).
+// Roots are not renamed or deleted from the tree - those act on their parent,
+// which lies outside every root - so their context menu omits those actions.
+function isRoot(path: string): boolean {
+  return roots().some((root) => root.path === path);
+}
+
+// The directory a "New File/Folder" invoked on `entry` should create into: the
+// directory itself, or a file's parent directory (so it creates a sibling).
+function targetDir(entry: DirEntry): string {
+  return entry.isDir ? entry.path : dirname(entry.path);
+}
+
+// Prompts for a name and creates a file or folder inside `dir`, then reveals it.
+// A cancelled or blank prompt is a no-op; a failure (name taken, invalid) is
+// surfaced as a notification. A new file is opened in an editor tab.
+async function promptCreate(kind: "file" | "dir", dir: string): Promise<void> {
+  const name = (
+    await showQuickInput({
+      prompt: kind === "file" ? "Name of the new file" : "Name of the new folder",
+      placeholder: kind === "file" ? "example.ts" : "folder",
+    })
+  )?.trim();
+  if (!name) {
+    return;
+  }
+  const target = joinPath(dir, name);
+  try {
+    if (kind === "file") {
+      await createFile(target);
+    } else {
+      await createDir(target);
+    }
+    await revealDir(dir);
+    if (kind === "file") {
+      void openFile(target);
+    }
+  } catch (err) {
+    notifyError(`Could not create ${name}`);
+    console.warn("create failed", target, err);
+  }
+}
+
+// Prompts for a new name and renames `entry` in place. A cancelled, blank, or
+// unchanged name is a no-op; a failure (name taken, invalid) is notified. The
+// parent directory is reloaded so the tree reflects the new name.
+async function promptRename(entry: DirEntry): Promise<void> {
+  const name = (
+    await showQuickInput({ prompt: "New name", initialValue: entry.name })
+  )?.trim();
+  if (!name || name === entry.name) {
+    return;
+  }
+  const parent = dirname(entry.path);
+  try {
+    await renamePath(entry.path, joinPath(parent, name));
+    await loadChildren(parent);
+  } catch (err) {
+    notifyError(`Could not rename ${entry.name}`);
+    console.warn("rename failed", entry.path, err);
+  }
+}
+
+// Moves `entry` to the OS trash and reloads its parent so the row disappears.
+// A failure is surfaced as a notification.
+async function trashEntry(entry: DirEntry): Promise<void> {
+  try {
+    await deleteToTrash(entry.path);
+    await loadChildren(dirname(entry.path));
+  } catch (err) {
+    notifyError(`Could not delete ${entry.name}`);
+    console.warn("delete failed", entry.path, err);
+  }
+}
+
+// Builds the context-menu items for a tree row. New File / New Folder are always
+// offered (creating inside a directory, or beside a file); Rename and Delete are
+// offered for everything except a workspace root.
+function rowContextItems(entry: DirEntry): ContextMenuItem[] {
+  const dir = targetDir(entry);
+  const items: ContextMenuItem[] = [
+    { id: "tree.newFile", label: "New File...", run: () => void promptCreate("file", dir) },
+    { id: "tree.newFolder", label: "New Folder...", run: () => void promptCreate("dir", dir) },
+  ];
+  if (!isRoot(entry.path)) {
+    items.push(
+      { id: "tree.sep", separator: true },
+      { id: "tree.rename", label: "Rename...", run: () => void promptRename(entry) },
+      { id: "tree.delete", label: "Delete", run: () => void trashEntry(entry) },
+    );
+  }
+  return items;
+}
+
+// Opens the row context menu at the pointer, stopping propagation so the side
+// bar's own (empty-area) menu does not also fire.
+function openRowMenu(event: MouseEvent, entry: DirEntry): void {
+  event.stopPropagation();
+  openContextMenu(event, rowContextItems(entry));
+}
+
 // One tree row: a directory (with an expand chevron) or a file (which opens on
 // click). Positioned absolutely at its virtual offset and measured in place.
 function TreeNodeRow(props: {
@@ -121,6 +242,7 @@ function TreeNodeRow(props: {
       }}
       title={entry().path}
       onClick={onClick}
+      onContextMenu={(event) => openRowMenu(event, entry())}
     >
       <span class="vibbi-tree-twisty">
         <Show when={entry().isDir}>

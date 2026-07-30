@@ -92,6 +92,31 @@ export async function writeFile(path: string, contents: string): Promise<void> {
   await commands.writeFile(path, contents);
 }
 
+// Creates an empty file at `path` (validated against the roots). Rejects if the
+// file already exists, so it never clobbers. Errors propagate to the caller to
+// surface as a notification.
+export async function createFile(path: string): Promise<void> {
+  await commands.createFile(path);
+}
+
+// Creates a directory at `path` (validated against the roots). Rejects if it
+// already exists. Errors propagate to the caller.
+export async function createDir(path: string): Promise<void> {
+  await commands.createDir(path);
+}
+
+// Renames `from` to `to` (both validated against the roots). Rejects if `to`
+// already exists, so it never overwrites. Errors propagate to the caller.
+export async function renamePath(from: string, to: string): Promise<void> {
+  await commands.renamePath(from, to);
+}
+
+// Moves `path` to the OS trash / recycle bin (validated against the roots), so
+// the delete is recoverable. Errors propagate to the caller.
+export async function deleteToTrash(path: string): Promise<void> {
+  await commands.deleteToTrash(path);
+}
+
 // Subscribes to backend watcher change events, calling `onChange` for each.
 // Returns a promise of the unlisten function; a no-op unlisten outside Tauri.
 export async function onFsChange(

@@ -24,6 +24,16 @@ pub enum Error {
     #[error("not a directory: {0}")]
     NotADirectory(String),
 
+    /// A create or rename target already exists, so the operation was refused
+    /// rather than clobbering it.
+    #[error("path already exists: {0}")]
+    AlreadyExists(String),
+
+    /// Moving a path to the OS trash failed. Carries the trash backend's
+    /// message; the foreign `trash::Error` is not exposed in the public API.
+    #[error("could not move to trash: {0}")]
+    Trash(String),
+
     /// An underlying filesystem operation failed.
     #[error("filesystem operation failed")]
     Io(#[source] std::io::Error),

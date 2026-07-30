@@ -246,6 +246,87 @@ fn write_file(state: State<'_, AppState>, path: String, contents: String) -> Res
         .map_err(|e| e.to_string())
 }
 
+/// Creates an empty file at `path`, failing if it already exists.
+///
+/// `path` is validated against the permitted roots before the file is created.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, or if the validated create
+/// fails (path escapes the roots, the file exists, or it cannot be created).
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path argument to an owned String"
+)]
+fn create_file(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+    workspace
+        .create_file(Path::new(&path))
+        .map_err(|e| e.to_string())
+}
+
+/// Creates a directory at `path`, failing if it already exists.
+///
+/// `path` is validated against the permitted roots before the directory is
+/// created.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, or if the validated create
+/// fails (path escapes the roots, the directory exists, or it cannot be made).
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path argument to an owned String"
+)]
+fn create_dir(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+    workspace
+        .create_dir(Path::new(&path))
+        .map_err(|e| e.to_string())
+}
+
+/// Renames the entry at `from` to `to`; both are validated against the roots.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, or if the validated rename
+/// fails (either path escapes the roots, `to` exists, or the rename fails).
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path arguments to owned Strings"
+)]
+fn rename_path(state: State<'_, AppState>, from: String, to: String) -> Result<(), String> {
+    let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+    workspace
+        .rename(Path::new(&from), Path::new(&to))
+        .map_err(|e| e.to_string())
+}
+
+/// Moves the entry at `path` to the OS trash / recycle bin.
+///
+/// `path` is validated against the permitted roots before it is removed. The
+/// entry goes to the trash rather than being unlinked, so the delete is
+/// recoverable.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, or if the validated delete
+/// fails (path escapes the roots, or the trash operation fails).
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path argument to an owned String"
+)]
+fn delete_to_trash(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+    workspace
+        .delete_to_trash(Path::new(&path))
+        .map_err(|e| e.to_string())
+}
+
 /// Searches `query` across every permitted workspace root.
 ///
 /// The current root set is cloned and the lock released before the search runs,
@@ -369,6 +450,10 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             list_dir,
             read_file,
             write_file,
+            create_file,
+            create_dir,
+            rename_path,
+            delete_to_trash,
             add_folder,
             search_workspace,
             list_files,
@@ -512,7 +597,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 36] = [
+    const ALL_COMMANDS: [&str; 40] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -522,6 +607,10 @@ mod tests {
         "list_dir",
         "read_file",
         "write_file",
+        "create_file",
+        "create_dir",
+        "rename_path",
+        "delete_to_trash",
         "add_folder",
         "search_workspace",
         "list_files",

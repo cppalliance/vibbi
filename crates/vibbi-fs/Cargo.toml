@@ -17,6 +17,7 @@ notify.workspace = true
 ignore.workspace = true
 grep.workspace = true
 regex.workspace = true
+trash.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -93,6 +93,47 @@ export const commands = {
 	 */
 	writeFile: (path: string, contents: string) => __TAURI_INVOKE<null>("write_file", { path, contents }),
 	/**
+	 *  Creates an empty file at `path`, failing if it already exists.
+	 * 
+	 *  `path` is validated against the permitted roots before the file is created.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, or if the validated create
+	 *  fails (path escapes the roots, the file exists, or it cannot be created).
+	 */
+	createFile: (path: string) => __TAURI_INVOKE<null>("create_file", { path }),
+	/**
+	 *  Creates a directory at `path`, failing if it already exists.
+	 * 
+	 *  `path` is validated against the permitted roots before the directory is
+	 *  created.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, or if the validated create
+	 *  fails (path escapes the roots, the directory exists, or it cannot be made).
+	 */
+	createDir: (path: string) => __TAURI_INVOKE<null>("create_dir", { path }),
+	/**
+	 *  Renames the entry at `from` to `to`; both are validated against the roots.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, or if the validated rename
+	 *  fails (either path escapes the roots, `to` exists, or the rename fails).
+	 */
+	renamePath: (from: string, to: string) => __TAURI_INVOKE<null>("rename_path", { from, to }),
+	/**
+	 *  Moves the entry at `path` to the OS trash / recycle bin.
+	 * 
+	 *  `path` is validated against the permitted roots before it is removed. The
+	 *  entry goes to the trash rather than being unlinked, so the delete is
+	 *  recoverable.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, or if the validated delete
+	 *  fails (path escapes the roots, or the trash operation fails).
+	 */
+	deleteToTrash: (path: string) => __TAURI_INVOKE<null>("delete_to_trash", { path }),
+	/**
 	 *  Opens a folder picker and adds the chosen folder as a workspace root.
 	 * 
 	 *  A cancelled picker leaves the workspace unchanged. On success the new root's

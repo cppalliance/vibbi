@@ -471,6 +471,24 @@
           "markdownDescription": "Enables the chat_set_model command without any pre-configured scope."
         },
         {
+          "description": "Enables the create_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-create-dir",
+          "markdownDescription": "Enables the create_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the create_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-create-file",
+          "markdownDescription": "Enables the create_file command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the delete_to_trash command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-delete-to-trash",
+          "markdownDescription": "Enables the delete_to_trash command without any pre-configured scope."
+        },
+        {
           "description": "Enables the list_dir command without any pre-configured scope.",
           "type": "string",
           "const": "allow-list-dir",
@@ -505,6 +523,12 @@
           "type": "string",
           "const": "allow-read-file",
           "markdownDescription": "Enables the read_file command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the rename_path command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-rename-path",
+          "markdownDescription": "Enables the rename_path command without any pre-configured scope."
         },
         {
           "description": "Enables the save_layout command without any pre-configured scope.",
@@ -687,6 +711,24 @@
           "markdownDescription": "Denies the chat_set_model command without any pre-configured scope."
         },
         {
+          "description": "Denies the create_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-create-dir",
+          "markdownDescription": "Denies the create_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the create_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-create-file",
+          "markdownDescription": "Denies the create_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the delete_to_trash command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-delete-to-trash",
+          "markdownDescription": "Denies the delete_to_trash command without any pre-configured scope."
+        },
+        {
           "description": "Denies the list_dir command without any pre-configured scope.",
           "type": "string",
           "const": "deny-list-dir",
@@ -721,6 +763,12 @@
           "type": "string",
           "const": "deny-read-file",
           "markdownDescription": "Denies the read_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the rename_path command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-rename-path",
+          "markdownDescription": "Denies the rename_path command without any pre-configured scope."
         },
         {
           "description": "Denies the save_layout command without any pre-configured scope.",

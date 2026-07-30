@@ -178,6 +178,85 @@ impl Workspace {
         std::fs::write(&file, contents).map_err(Error::Io)
     }
 
+    /// Creates an empty file at `path`, failing if it already exists.
+    ///
+    /// `path` is validated to sit inside a permitted root (its parent must
+    /// exist and be contained). Uses create-new semantics, so an existing file
+    /// is never truncated - it is reported as [`Error::AlreadyExists`].
+    ///
+    /// # Errors
+    /// Returns [`Error::PathEscapesRoot`] if `path` resolves outside every root,
+    /// [`Error::AlreadyExists`] if the file already exists, or [`Error::Io`] if
+    /// the file cannot be created.
+    pub fn create_file(&self, path: &Path) -> Result<(), Error> {
+        let file = self.resolve_within_roots(path)?;
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&file)
+        {
+            Ok(_) => Ok(()),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                Err(Error::AlreadyExists(file.display().to_string()))
+            }
+            Err(err) => Err(Error::Io(err)),
+        }
+    }
+
+    /// Creates a directory at `path`, failing if it already exists.
+    ///
+    /// `path` is validated to sit inside a permitted root (its parent must
+    /// exist and be contained). Creates a single level (not the whole chain),
+    /// matching a tree's "New Folder" on an expanded directory.
+    ///
+    /// # Errors
+    /// Returns [`Error::PathEscapesRoot`] if `path` resolves outside every root,
+    /// [`Error::AlreadyExists`] if the directory already exists, or
+    /// [`Error::Io`] if it cannot be created.
+    pub fn create_dir(&self, path: &Path) -> Result<(), Error> {
+        let dir = self.resolve_within_roots(path)?;
+        match std::fs::create_dir(&dir) {
+            Ok(()) => Ok(()),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                Err(Error::AlreadyExists(dir.display().to_string()))
+            }
+            Err(err) => Err(Error::Io(err)),
+        }
+    }
+
+    /// Renames `from` to `to`; both must resolve inside a permitted root.
+    ///
+    /// `from` must exist; `to` must not (a rename never overwrites an existing
+    /// entry - that is reported as [`Error::AlreadyExists`]). This covers both
+    /// a rename in place and a move within the workspace.
+    ///
+    /// # Errors
+    /// Returns [`Error::PathEscapesRoot`] if either path resolves outside every
+    /// root, [`Error::AlreadyExists`] if `to` already exists, or [`Error::Io`]
+    /// if the rename fails.
+    pub fn rename(&self, from: &Path, to: &Path) -> Result<(), Error> {
+        let src = self.resolve_within_roots(from)?;
+        let dst = self.resolve_within_roots(to)?;
+        if dst.exists() {
+            return Err(Error::AlreadyExists(dst.display().to_string()));
+        }
+        std::fs::rename(&src, &dst).map_err(Error::Io)
+    }
+
+    /// Moves the file or directory at `path` to the OS trash / recycle bin.
+    ///
+    /// `path` is validated to sit inside a permitted root before it is removed.
+    /// The entry goes to the trash rather than being unlinked, so a delete from
+    /// the tree is recoverable.
+    ///
+    /// # Errors
+    /// Returns [`Error::PathEscapesRoot`] if `path` resolves outside every root,
+    /// or [`Error::Trash`] if the trash operation fails.
+    pub fn delete_to_trash(&self, path: &Path) -> Result<(), Error> {
+        let target = self.resolve_within_roots(path)?;
+        trash::delete(&target).map_err(|err| Error::Trash(err.to_string()))
+    }
+
     /// Resolves `path` to a canonical location confirmed inside a permitted
     /// root, or fails with a typed error.
     ///
@@ -482,5 +561,107 @@ mod tests {
     fn load_roots_returns_empty_when_absent() {
         let config = tempfile::tempdir().expect("config dir");
         assert!(load_roots(config.path()).expect("load absent").is_empty());
+    }
+
+    #[test]
+    fn create_file_makes_an_empty_file_and_refuses_to_clobber() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let ws = workspace_at(dir.path());
+        let file = dir.path().join("new.txt");
+
+        ws.create_file(&file).expect("create new file");
+        assert_eq!(ws.read_file(&file).expect("read back"), "");
+
+        // A second create does not truncate the file; it is refused.
+        ws.write_file(&file, "keep me").expect("write");
+        let err = ws.create_file(&file).expect_err("create over existing");
+        assert!(matches!(err, Error::AlreadyExists(_)));
+        assert_eq!(ws.read_file(&file).expect("still there"), "keep me");
+    }
+
+    #[test]
+    fn create_dir_makes_a_directory_and_refuses_to_clobber() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let ws = workspace_at(dir.path());
+        let sub = dir.path().join("sub");
+
+        ws.create_dir(&sub).expect("create dir");
+        assert!(sub.is_dir());
+
+        let err = ws.create_dir(&sub).expect_err("create over existing");
+        assert!(matches!(err, Error::AlreadyExists(_)));
+    }
+
+    #[test]
+    fn create_file_escaping_the_root_is_rejected() {
+        let base = tempfile::tempdir().expect("temp dir");
+        let root = base.path().join("root");
+        std::fs::create_dir(&root).expect("mkdir root");
+        let ws = workspace_at(&root);
+
+        let escaping = root.join("..").join("escaped.txt");
+        let err = ws.create_file(&escaping).expect_err("escaping create rejected");
+        assert!(matches!(err, Error::PathEscapesRoot(_)));
+    }
+
+    #[test]
+    fn rename_moves_a_file_and_refuses_to_overwrite() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let ws = workspace_at(dir.path());
+        let from = dir.path().join("a.txt");
+        let to = dir.path().join("b.txt");
+        ws.write_file(&from, "content").expect("write");
+
+        ws.rename(&from, &to).expect("rename");
+        assert!(!from.exists());
+        assert_eq!(ws.read_file(&to).expect("read renamed"), "content");
+
+        // Renaming onto an existing path is refused rather than clobbering it.
+        let other = dir.path().join("c.txt");
+        ws.write_file(&other, "other").expect("write other");
+        let err = ws.rename(&other, &to).expect_err("rename onto existing");
+        assert!(matches!(err, Error::AlreadyExists(_)));
+        assert_eq!(ws.read_file(&other).expect("other untouched"), "other");
+    }
+
+    #[test]
+    fn rename_escaping_the_root_is_rejected() {
+        let base = tempfile::tempdir().expect("temp dir");
+        let root = base.path().join("root");
+        std::fs::create_dir(&root).expect("mkdir root");
+        let ws = workspace_at(&root);
+        let from = root.join("a.txt");
+        ws.write_file(&from, "x").expect("write");
+
+        let escaping = root.join("..").join("escaped.txt");
+        let err = ws.rename(&from, &escaping).expect_err("escaping rename rejected");
+        assert!(matches!(err, Error::PathEscapesRoot(_)));
+        // The source is untouched by a rejected rename.
+        assert!(from.exists());
+    }
+
+    #[test]
+    fn delete_to_trash_removes_a_file_from_the_root() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let ws = workspace_at(dir.path());
+        let file = dir.path().join("trash-me.txt");
+        ws.write_file(&file, "bye").expect("write");
+
+        ws.delete_to_trash(&file).expect("trash");
+        assert!(!file.exists());
+    }
+
+    #[test]
+    fn delete_to_trash_escaping_the_root_is_rejected() {
+        let root_dir = tempfile::tempdir().expect("root");
+        let other_dir = tempfile::tempdir().expect("other");
+        let outside = other_dir.path().join("outside.txt");
+        std::fs::write(&outside, "safe").expect("write outside");
+        let ws = workspace_at(root_dir.path());
+
+        let err = ws.delete_to_trash(&outside).expect_err("escaping trash rejected");
+        assert!(matches!(err, Error::PathEscapesRoot(_)));
+        // The outside file is never touched.
+        assert!(outside.exists());
     }
 }
