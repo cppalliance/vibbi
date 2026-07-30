@@ -29,8 +29,7 @@ const chrome = EditorView.theme(
       height: "100%",
     },
     ".cm-scroller": {
-      fontFamily:
-        "var(--mono, 'Cascadia Code', 'Consolas', 'Menlo', monospace)",
+      fontFamily: "var(--vibbi-font-mono)",
       lineHeight: "1.5",
     },
     ".cm-content": {
