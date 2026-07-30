@@ -47,6 +47,34 @@ describe("mergeSettings", () => {
   });
 });
 
+describe("loadSettings validation", () => {
+  it("keeps a well-shaped theme and zoom", async () => {
+    loadSettingsMock.mockResolvedValue(JSON.stringify({ theme: "light", zoom: 1.4 }));
+    const { loadSettings } = await import("./settings");
+    expect(await loadSettings()).toEqual({ theme: "light", zoom: 1.4 });
+  });
+
+  it("drops an unknown theme and a non-numeric zoom", async () => {
+    loadSettingsMock.mockResolvedValue(
+      JSON.stringify({ theme: "solarized", zoom: "big", extra: 1 }),
+    );
+    const { loadSettings } = await import("./settings");
+    expect(await loadSettings()).toEqual({});
+  });
+
+  it("degrades to defaults when the JSON is not an object", async () => {
+    loadSettingsMock.mockResolvedValue("42");
+    const { loadSettings } = await import("./settings");
+    expect(await loadSettings()).toEqual({});
+  });
+
+  it("degrades to defaults on malformed JSON", async () => {
+    loadSettingsMock.mockResolvedValue("{ not json");
+    const { loadSettings } = await import("./settings");
+    expect(await loadSettings()).toEqual({});
+  });
+});
+
 describe("initSettings", () => {
   it("loads the settings file exactly once even when initTheme and initZoom both run", async () => {
     loadSettingsMock.mockResolvedValue(JSON.stringify({ theme: "light", zoom: 1.2 }));

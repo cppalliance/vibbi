@@ -4,7 +4,7 @@
 // visibility) live in the workbench service so commands can toggle them too.
 // This component also mounts the interaction surfaces (command palette, quick
 // open, notifications, context menus) and owns the global keybindings.
-import { For, Match, Show, Switch, onCleanup, onMount } from "solid-js";
+import { For, Match, Show, Switch, onCleanup, onMount, type JSX } from "solid-js";
 
 import Dock from "./Dock";
 import { ResizeHandles } from "./ResizeHandles";
@@ -28,7 +28,7 @@ import { addFolder } from "../services/fs";
 import { notifyInfo } from "../services/notifications";
 import { showQuickInput } from "../services/quickOpen";
 import { initTheme } from "../services/theme";
-import { activeView, showView, sideBarOpen, toggleSideBar } from "../services/workbench";
+import { activeView, showView, sideBarOpen, toggleSideBar, type ViewId } from "../services/workbench";
 import { formatZoomPercent, initZoom, resetZoom, zoom, zoomIn, zoomOut } from "../services/zoom";
 
 // The views the activity bar can select. Only Explorer has real intent for now;
@@ -39,11 +39,9 @@ const VIEWS = [
   { id: "search", label: "Search", icon: "search" },
   { id: "scm", label: "Source Control", icon: "source-control" },
   { id: "run", label: "Run and Debug", icon: "debug-alt" },
-] as const;
+] as const satisfies readonly { id: ViewId; label: string; icon: string }[];
 
-type ViewId = (typeof VIEWS)[number]["id"];
-
-export default function Shell() {
+export default function Shell(): JSX.Element {
   registerBuiltinCommands();
 
   // Apply the persisted theme as early as possible so the shell paints in the

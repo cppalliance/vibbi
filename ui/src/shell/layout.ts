@@ -16,12 +16,29 @@ export async function saveLayout(layout: SerializedDockview): Promise<void> {
   }
 }
 
-// Loads the serialized layout, or null when none was saved (or the backend is
-// unavailable), signalling the caller to build the default layout.
+// A lightweight shape guard for a persisted Dockview layout. The full type is
+// large, so this only confirms the one field `fromJSON` requires (a `grid`
+// object); anything else degrades to the default layout rather than feeding
+// `fromJSON` malformed JSON.
+function isSerializedDockview(value: unknown): value is SerializedDockview {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const grid = (value as Record<string, unknown>).grid;
+  return typeof grid === "object" && grid !== null;
+}
+
+// Loads the serialized layout, or null when none was saved, the backend is
+// unavailable, or the stored JSON is unusable - signalling the caller to build
+// the default layout.
 export async function loadLayout(): Promise<SerializedDockview | null> {
   try {
     const raw = await commands.loadLayout();
-    return raw ? (JSON.parse(raw) as SerializedDockview) : null;
+    if (!raw) {
+      return null;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    return isSerializedDockview(parsed) ? parsed : null;
   } catch (err) {
     console.warn("load_layout failed", err);
     return null;

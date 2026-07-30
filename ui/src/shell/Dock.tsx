@@ -4,15 +4,16 @@
 // "vanilla dockview + thin Solid mount" path (see the design note in the PR).
 import { createDockview, themeAbyss } from "dockview-core";
 import type { DockviewApi } from "dockview-core";
-import { onCleanup, onMount } from "solid-js";
+import { onCleanup, onMount, type JSX } from "solid-js";
 import "dockview-core/dist/styles/dockview.css";
 
-import { buildDefaultLayout, createComponent } from "./panels";
+import { buildDefaultLayout } from "./defaultLayout";
+import { createComponent } from "./panels";
 import { loadLayout, saveLayout } from "./layout";
 import { setDockApi } from "../services/dock";
 import { attachEditorTracking } from "../services/editor";
 
-export default function Dock() {
+export default function Dock(): JSX.Element {
   let host!: HTMLDivElement;
 
   onMount(() => {

@@ -16,6 +16,7 @@ import { detectLanguageId, type LanguageId } from "../editor/language";
 import { getDockApi } from "./dock";
 import { readFile, writeFile } from "./fs";
 import { notifyError, notifyInfo } from "./notifications";
+import { basename } from "./path";
 
 // The single open-document model the whole app shares.
 export const documents = new DocumentStore();
@@ -192,13 +193,6 @@ export function refreshTabTitle(docId: string): void {
     return;
   }
   api.getPanel(panelId)?.api.setTitle(tabTitle(docId));
-}
-
-// The final path component of an absolute path (Windows or POSIX separators),
-// used as a file-backed document's tab title.
-function basename(path: string): string {
-  const parts = path.replace(/[\\/]+$/, "").split(/[\\/]/);
-  return parts.at(-1) ?? path;
 }
 
 // Opens the file at `path` in an editor tab with its real content and detected

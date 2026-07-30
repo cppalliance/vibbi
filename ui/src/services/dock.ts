@@ -4,7 +4,7 @@
 // focus a panel) act on the dock through these functions.
 import type { DockviewApi } from "dockview-core";
 
-import { buildDefaultLayout } from "../shell/panels";
+import { buildDefaultLayout } from "../shell/defaultLayout";
 
 let api: DockviewApi | null = null;
 

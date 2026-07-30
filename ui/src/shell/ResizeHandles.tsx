@@ -9,7 +9,7 @@
 // z-index; the corners sit above the edges so diagonal resizing wins at the
 // corners. `pointer-events` is enabled only on the handles themselves, so the
 // rest of the UI is untouched.
-import { For } from "solid-js";
+import { For, type JSX } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 // `ResizeDirection` is declared but not re-exported by the api package, so we
@@ -37,7 +37,7 @@ const HANDLES: Handle[] = [
   { dir: "SouthEast", cls: "se" },
 ];
 
-export function ResizeHandles() {
+export function ResizeHandles(): JSX.Element {
   const win = getCurrentWindow();
 
   const start = (event: PointerEvent, dir: ResizeDirection) => {

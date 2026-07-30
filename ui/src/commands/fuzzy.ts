@@ -102,8 +102,7 @@ export function fuzzyFilter<T>(
   }
 
   const scored: Array<{ item: T; score: number; index: number }> = [];
-  for (let index = 0; index < items.length; index++) {
-    const item = items[index]!;
+  for (const [index, item] of items.entries()) {
     const result = fuzzyMatch(trimmed, key(item));
     if (result.matched) {
       scored.push({ item, score: result.score, index });

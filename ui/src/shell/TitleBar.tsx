@@ -8,13 +8,13 @@
 //
 // Frameless windows have no native resize border, so ResizeHandles (a sibling
 // in the shell) restores edge/corner resizing via `startResizeDragging`.
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { MenuBar } from "../menus/MenuBar";
 
-export function TitleBar() {
+export function TitleBar(): JSX.Element {
   const win = getCurrentWindow();
   const [maximized, setMaximized] = createSignal(false);
 

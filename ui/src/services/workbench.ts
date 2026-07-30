@@ -4,10 +4,16 @@
 // that keeps the reactive surface small (no context provider, no store object).
 import { createSignal } from "solid-js";
 
+// The activity-bar views the side bar can show. The closed set lives here with
+// the state it types, so the signal and every `showView` caller cannot drift
+// onto an unknown view id.
+export const VIEW_IDS = ["explorer", "search", "scm", "run"] as const;
+export type ViewId = (typeof VIEW_IDS)[number];
+
 // Whether the primary side bar is visible.
 const [sideBarOpen, setSideBarOpen] = createSignal(true);
 // Which activity-bar view is selected.
-const [activeView, setActiveView] = createSignal<string>("explorer");
+const [activeView, setActiveView] = createSignal<ViewId>("explorer");
 
 export { sideBarOpen, activeView };
 
@@ -17,12 +23,7 @@ export function toggleSideBar(): void {
 }
 
 // Shows the side bar and selects `view`. Used by the activity bar.
-export function showView(view: string): void {
+export function showView(view: ViewId): void {
   setActiveView(view);
   setSideBarOpen(true);
-}
-
-// Sets side-bar visibility directly.
-export function setSideBar(open: boolean): void {
-  setSideBarOpen(open);
 }

@@ -5,12 +5,12 @@
 // is a command looked up by id from the shared `MENUS` model, showing that
 // command's title and keybinding and running it through `commands.run`. So the
 // menu and the command palette are two views of one registry and cannot drift.
-import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 
 import { commands, openCommandPalette } from "../commands/builtins";
 import { MENUS, isCommandItem, type Menu, type MenuItem } from "./menus";
 
-export function MenuBar() {
+export function MenuBar(): JSX.Element {
   // The label of the currently open menu, or null when none is open.
   const [open, setOpen] = createSignal<string | null>(null);
   let barRef: HTMLDivElement | undefined;

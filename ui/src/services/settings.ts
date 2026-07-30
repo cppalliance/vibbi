@@ -34,13 +34,33 @@ export function mergeSettings(
   return { ...base, ...patch };
 }
 
+// Parses persisted settings JSON, keeping only fields whose shape is known: a
+// closed-union theme and a finite numeric zoom. Anything unrecognized is
+// dropped so a corrupt or newer file degrades to defaults per field rather than
+// seeding `current` with untrusted values.
+function parseSettings(raw: string): Settings {
+  const parsed: unknown = JSON.parse(raw);
+  if (typeof parsed !== "object" || parsed === null) {
+    return {};
+  }
+  const obj = parsed as Record<string, unknown>;
+  const result: { theme?: Theme; zoom?: number } = {};
+  if (obj.theme === "dark" || obj.theme === "light") {
+    result.theme = obj.theme;
+  }
+  if (typeof obj.zoom === "number" && Number.isFinite(obj.zoom)) {
+    result.zoom = obj.zoom;
+  }
+  return result;
+}
+
 // Reads and parses the persisted settings, or an empty object when none were
 // saved, the backend is unavailable (a plain browser preview), or the stored
 // JSON is unreadable. The result also seeds the in-memory copy used for merges.
 export async function loadSettings(): Promise<Settings> {
   try {
     const raw = await commands.loadSettings();
-    current = raw ? (JSON.parse(raw) as Settings) : {};
+    current = raw ? parseSettings(raw) : {};
   } catch (err) {
     console.warn("load_settings failed", err);
     current = {};
