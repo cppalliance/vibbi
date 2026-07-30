@@ -162,51 +162,57 @@ body,
   background: var(--vibbi-border);
 }
 
-/* Body: activity bar | side bar | center */
+/* Body: the center dock fills it; the side bar (with the activity bar on top)
+   lives inside the dock, so the body has no dedicated activity-bar column. */
 .vibbi-body {
   display: flex;
   min-height: 0;
   overflow: hidden;
 }
 
+/* Activity bar: a horizontal strip of icon buttons pinned to the top of the
+   Primary Side Bar (Cursor's default puts the activity bar above the side-bar
+   tree, not as a vertical far-left rail). It sits flush on the chrome surface
+   with a hairline under it; it stays a fixed-height row while the side-bar body
+   below grows. */
 .vibbi-activitybar {
+  flex: 0 0 auto;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   gap: var(--vibbi-space-1);
-  width: var(--activitybar-width);
-  padding-top: var(--vibbi-space-2);
+  padding: 0 var(--vibbi-space-2);
   background: var(--bg-chrome);
+  border-bottom: 1px solid var(--vibbi-border);
 }
 
 .vibbi-activitybar-btn {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: var(--tab-height);
   display: grid;
   place-items: center;
-  font-size: 18px;
   color: var(--vibbi-fg-dim);
   background: transparent;
   border: none;
-  border-left: 2px solid transparent;
+  border-bottom: 2px solid transparent;
   cursor: pointer;
 }
 
-/* Activity-bar glyphs are Codicons; size them from the rail, color inherits the
-   button's token-driven color (Codicons paint with currentColor). */
+/* Activity-bar glyphs are Codicons; color inherits the button's token-driven
+   color (Codicons paint with currentColor). */
 .vibbi-activitybar-btn .codicon {
-  font-size: 22px;
+  font-size: 18px;
 }
 
 .vibbi-activitybar-btn:hover {
   color: var(--vibbi-fg);
 }
 
-/* Active tool: the glyph goes full-strength (primary text) and a 2px accent
-   indicator marks the left rail, matching the Anysphere activity bar. */
+/* Active view: the glyph goes full-strength (primary text) and a 2px accent
+   underline marks it, matching Cursor's horizontal activity strip. */
 .vibbi-activitybar-btn.active {
   color: var(--text-primary);
-  border-left-color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 /* Primary side bar. It now lives inside a Dockview panel (the `.vibbi-solid-panel`

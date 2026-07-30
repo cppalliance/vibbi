@@ -59,6 +59,9 @@ export function needsSidebarPanel(panelIds: readonly string[]): boolean {
 // Docks the side bar to the left edge of the whole grid at its initial width.
 // `direction: "left"` with no reference panel is dockview's AbsolutePosition
 // form (left of everything), so the arrangement is sidebar | editors | panel.
+// The group tab is hidden right after: Cursor's side bar has no Dockview-style
+// tab, and hiding it also removes the close affordance (the side bar is only
+// toggled by Ctrl+B / an activity-bar icon, never closed by a tab x).
 export function addSidebarPanel(api: DockviewApi): void {
   api.addPanel({
     id: SIDEBAR_PANEL_ID,
@@ -67,4 +70,18 @@ export function addSidebarPanel(api: DockviewApi): void {
     initialWidth: SIDEBAR_INITIAL_WIDTH,
     position: { direction: "left" },
   });
+  hideSidebarHeader(api);
+}
+
+// Hides the side-bar group's tab/header (its `.dv-tabs-and-actions-container`).
+// dockview-core 7.0.4 exposes the group's header as a mutable `IHeader`; setting
+// `hidden` removes the tab strip for THIS group only and is serialized as
+// `hideHeader` in `toJSON` so it survives a restore. Re-applied on reconcile in
+// Dock.tsx for layouts persisted before the tab was hidden. No-op when the panel
+// is absent (unit test or non-Tauri preview).
+export function hideSidebarHeader(api: DockviewApi): void {
+  const group = api.getPanel(SIDEBAR_PANEL_ID)?.group;
+  if (group) {
+    group.header.hidden = true;
+  }
 }

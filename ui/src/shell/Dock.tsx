@@ -10,7 +10,7 @@ import "dockview-core/dist/styles/dockview.css";
 import { buildDefaultLayout } from "./defaultLayout";
 import { createComponent } from "./panels";
 import { loadLayout, saveLayout } from "./layout";
-import { addSidebarPanel, needsSidebarPanel } from "./sidebarPanel";
+import { addSidebarPanel, hideSidebarHeader, needsSidebarPanel } from "./sidebarPanel";
 import { setDockApi } from "../services/dock";
 import { attachEditorTracking } from "../services/editor";
 
@@ -38,8 +38,13 @@ export default function Dock(): JSX.Element {
           // "sidebar" panel; add it back (fromJSON is synchronous, so the tree
           // is queryable immediately) so a returning user keeps their editors,
           // splits, and terminal and simply gains the docked side bar.
+          // `addSidebarPanel` hides its group tab; for a layout that already had
+          // the panel (persisted before the tab was hidden) re-apply the hide so
+          // the restored side bar has no closable tab either.
           if (needsSidebarPanel(api.panels.map((panel) => panel.id))) {
             addSidebarPanel(api);
+          } else {
+            hideSidebarHeader(api);
           }
           return;
         } catch (err) {

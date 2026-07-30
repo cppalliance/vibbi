@@ -1,6 +1,7 @@
 // The Primary Side Bar, hosted inside the Dockview grid (via SolidPanel) so it
 // gets a real resize sash against the editor instead of a fixed-width aside. It
-// renders a header naming the active view and a `.vibbi-sidebar-body` scroll
+// renders the horizontal Activity Bar strip on top (Cursor's default position),
+// a header naming the active view, and a `.vibbi-sidebar-body` scroll
 // container - the exact class the Explorer's virtualizer resolves with
 // `closest(".vibbi-sidebar-body")`, so the tree keeps working unchanged. The
 // body switches between Explorer, Search, and a placeholder on the active view.
@@ -8,6 +9,7 @@
 // this surface.
 import { Match, Switch, type JSX } from "solid-js";
 
+import ActivityBar from "./ActivityBar";
 import Explorer from "../explorer/Explorer";
 import Search from "../search/Search";
 import { openContextMenu } from "../services/contextMenu";
@@ -55,6 +57,7 @@ export default function SideBar(): JSX.Element {
 
   return (
     <div class="vibbi-sidebar-panel">
+      <ActivityBar />
       <div class="vibbi-sidebar-header">{label()}</div>
       <div class="vibbi-sidebar-body" onContextMenu={onSideBarContextMenu}>
         <Switch fallback={`${label()} view - placeholder`}>
