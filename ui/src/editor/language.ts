@@ -5,6 +5,7 @@
 // else that needs a language label. Resolving the language to an actual
 // CodeMirror extension lives in `languageSupport.ts`, which does touch the CM
 // packages; keeping the two apart keeps this file pure.
+import { basename } from "../services/path";
 
 // The set of languages the editor understands. `plaintext` is the fallback for
 // an unknown or missing extension: it is a real, selectable language, not an
@@ -50,7 +51,7 @@ const EXTENSION_TO_LANGUAGE: Readonly<Record<string, LanguageId>> = {
 // empty string when there is none. A leading-dot file with no other dot (e.g.
 // ".gitignore") is treated as having no extension, matching editor convention.
 export function extensionOf(pathOrName: string): string {
-  const base = pathOrName.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
+  const base = basename(pathOrName);
   const dot = base.lastIndexOf(".");
   if (dot <= 0) {
     return "";

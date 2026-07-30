@@ -133,7 +133,7 @@ class BrowserPanel implements IContentRenderer {
     this.panelApi = params.api;
 
     const raw = params.params ?? {};
-    const url = typeof raw["url"] === "string" ? (raw["url"] as string) : DEFAULT_HOME_URL;
+    const url = typeof raw["url"] === "string" ? raw["url"] : DEFAULT_HOME_URL;
     this.nav = initialNavState(this.panelId, url);
     this.applyNav(this.nav);
 

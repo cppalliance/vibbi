@@ -13,12 +13,25 @@ import {
 import { EditorView } from "@codemirror/view";
 import { Tag, tags as t } from "@lezer/highlight";
 
-// Chrome palette, from the Anysphere spec in tokens.css. Duplicated as concrete
-// strings (not read from CSS variables) because CodeMirror's theme wants colour
-// values at construction time; kept in step with `--bg-content` / `--base`.
-const BG = "#181818"; // --bg-content
-const FG = "#E4E4E4"; // near-white base (#E4E4E4)
-const CARET = "#E4E4E4";
+// The Anysphere chrome base colours (background, foreground, accent), from the
+// spec in tokens.css. Pure data and DOM-free so both the editor chrome below
+// and the terminal panel can consume the SAME concrete strings; xterm and
+// CodeMirror each need colour values at construction time, not CSS variables,
+// so this is the single non-CSS source that keeps them in step with
+// `--bg-content` / `--base` / `--accent`.
+export const anysphereBase = {
+  background: "#181818", // --bg-content
+  foreground: "#E4E4E4", // near-white base (--base)
+  accent: "#81A1C1", // --accent
+  accentHover: "#87A6C4", // --accent-hover
+  onAccent: "#191C22", // --on-accent
+} as const;
+
+// Chrome palette for the CodeMirror theme, sourced from `anysphereBase` (the
+// shared base) plus the low-alpha derivations the editor needs.
+const BG = anysphereBase.background;
+const FG = anysphereBase.foreground;
+const CARET = anysphereBase.foreground;
 const SELECTION = "rgba(228, 228, 228, 0.12)"; // --selection-bg
 const GUTTER_FG = "rgba(228, 228, 228, 0.37)"; // dim, like --text-placeholder
 const ACTIVE_LINE = "rgba(228, 228, 228, 0.04)"; // --surface-wash
@@ -27,8 +40,8 @@ const PANEL_BG = "#141414"; // --bg-chrome
 const BORDER = "rgba(228, 228, 228, 0.07)"; // --border-subtle
 const INPUT_BG = "rgba(228, 228, 228, 0.04)";
 const MATCH_BG = "rgba(129, 161, 193, 0.24)"; // accent-tinted search hit
-const ACCENT = "#81A1C1"; // --accent
-const ON_ACCENT = "#191C22"; // --on-accent
+const ACCENT = anysphereBase.accent;
+const ON_ACCENT = anysphereBase.onAccent;
 
 // The Anysphere syntax palette. Pure data, no CodeMirror/DOM dependency, so a
 // unit test can assert the mapping without a browser. Values are the plan's

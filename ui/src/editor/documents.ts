@@ -93,9 +93,17 @@ export class DocumentStore {
     return this.docs.has(id);
   }
 
-  // Every open document, in the order it was opened.
+  // Every open document, in the order it was opened. `order` mirrors `docs`, so
+  // every id resolves; the guard honours the no-non-null-assertion rule.
   all(): EditorDocument[] {
-    return this.order.map((id) => this.docs.get(id)!);
+    const docs: EditorDocument[] = [];
+    for (const id of this.order) {
+      const doc = this.docs.get(id);
+      if (doc) {
+        docs.push(doc);
+      }
+    }
+    return docs;
   }
 
   // How many documents are open.

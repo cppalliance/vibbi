@@ -16,6 +16,7 @@
 // is small and the Explorer is the only reader, keeping the reactive footprint
 // lean. The set of roots is shared reactive state from the fs service.
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import type { JSX } from "solid-js";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { createVirtualizer } from "@tanstack/solid-virtual";
 
@@ -136,7 +137,7 @@ function TreeNodeRow(props: {
   );
 }
 
-export default function Explorer() {
+export default function Explorer(): JSX.Element {
   // The virtualizer scrolls inside the side-bar body that already wraps this
   // view. The ref fires before the root is attached to that ancestor, so the
   // scroll element is resolved lazily from the live DOM each time the

@@ -28,6 +28,7 @@ import {
   subscribeTerminalData,
   writeTerminal,
 } from "../services/terminal";
+import { anysphereBase, anysphereSyntax } from "../editor/theme";
 
 // A fitted terminal grid size in character cells.
 interface GridSize {
@@ -37,6 +38,32 @@ interface GridSize {
 
 // The fallback grid used when the container has no measurable size yet.
 const FALLBACK_GRID: GridSize = { cols: 80, rows: 24 };
+
+// The terminal's default font, used only if the design tokens cannot be read.
+const FALLBACK_FONT_FAMILY = "ui-monospace, Consolas, 'Cascadia Mono', monospace";
+const FALLBACK_FONT_SIZE = 13;
+
+// Reads a design token (a CSS custom property) off the document root, returning
+// its trimmed value or the empty string when unset. xterm needs concrete
+// strings at construction, so the font tokens are resolved here rather than
+// referenced as `var(...)`. `--font-mono` is read directly because
+// getPropertyValue does not resolve the `var()` in `--vibbi-font-mono`.
+function readToken(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// The monospace font family from the shared `--font-mono` token, matching the
+// editor surface, or the literal fallback when the token is unavailable.
+function terminalFontFamily(): string {
+  return readToken("--font-mono") || FALLBACK_FONT_FAMILY;
+}
+
+// The terminal font size in px from the shared `--vibbi-font-size` token (13px),
+// or the literal fallback when the token cannot be parsed.
+function terminalFontSize(): number {
+  const size = Number.parseInt(readToken("--vibbi-font-size"), 10);
+  return Number.isFinite(size) ? size : FALLBACK_FONT_SIZE;
+}
 
 class TerminalPanel implements IContentRenderer {
   private readonly root: HTMLElement;
@@ -60,34 +87,36 @@ class TerminalPanel implements IContentRenderer {
     this.term = new Terminal({
       convertEol: false,
       cursorBlink: true,
-      fontFamily: "ui-monospace, Consolas, 'Cascadia Mono', monospace",
-      fontSize: 13,
-      // Cursor Dark Anysphere palette, kept in step with tokens.css. Literal
-      // values because xterm's theme takes concrete colours, not CSS vars:
-      // background `--bg-content` #181818, near-white base #E4E4E4, and an ANSI
-      // palette drawn from the same accent/syntax colours the editor uses.
+      fontFamily: terminalFontFamily(),
+      fontSize: terminalFontSize(),
+      // The palette resolves from the single Anysphere token source in
+      // `editor/theme.ts` (chrome base + syntax colours) so the terminal cannot
+      // drift from the editor and chrome. xterm needs concrete colour strings,
+      // so the shared constants are read here. Slots with no design token - the
+      // ANSI "bright" variants and the terminal-specific selection alpha - keep
+      // their literal value with a note.
       theme: {
-        background: "#181818",
-        foreground: "#E4E4E4",
-        cursor: "#E4E4E4",
-        cursorAccent: "#181818",
-        selectionBackground: "rgba(228, 228, 228, 0.18)",
-        black: "#181818",
-        red: "#E34671",
-        green: "#A8CC7C",
-        yellow: "#F8C762",
-        blue: "#81A1C1",
-        magenta: "#AAA0FA",
-        cyan: "#82D2CE",
-        white: "#D6D6DD",
-        brightBlack: "#6D6D6D",
-        brightRed: "#E9628A",
-        brightGreen: "#B8D98C",
-        brightYellow: "#FBD37A",
-        brightBlue: "#87A6C4",
-        brightMagenta: "#BBB2FC",
-        brightCyan: "#92E0DC",
-        brightWhite: "#FFFFFF",
+        background: anysphereBase.background,
+        foreground: anysphereBase.foreground,
+        cursor: anysphereBase.foreground,
+        cursorAccent: anysphereBase.background,
+        selectionBackground: "rgba(228, 228, 228, 0.18)", // no token: terminal selection alpha
+        black: anysphereBase.background,
+        red: anysphereSyntax.invalid,
+        green: anysphereSyntax.string,
+        yellow: anysphereSyntax.number,
+        blue: anysphereBase.accent,
+        magenta: anysphereSyntax.keyword,
+        cyan: anysphereSyntax.type,
+        white: anysphereSyntax.property,
+        brightBlack: anysphereSyntax.comment,
+        brightRed: "#E9628A", // no token: brightened red
+        brightGreen: "#B8D98C", // no token: brightened green
+        brightYellow: "#FBD37A", // no token: brightened yellow
+        brightBlue: anysphereBase.accentHover,
+        brightMagenta: "#BBB2FC", // no token: brightened magenta
+        brightCyan: "#92E0DC", // no token: brightened cyan
+        brightWhite: "#FFFFFF", // no token: pure white
       },
     });
     this.fitAddon = new FitAddon();

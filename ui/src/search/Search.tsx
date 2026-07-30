@@ -9,8 +9,10 @@
 // query is debounced so a burst of keystrokes issues one search, not one per
 // key.
 import { For, Show, createSignal, onCleanup } from "solid-js";
+import type { JSX } from "solid-js";
 
 import { openFile } from "../services/editor";
+import { basename } from "../services/path";
 import {
   searchWorkspace,
   type FileMatches,
@@ -55,12 +57,6 @@ async function runSearch(): Promise<void> {
   } finally {
     setSearching(false);
   }
-}
-
-// The final path component of an absolute path, for the file group header.
-function basename(path: string): string {
-  const parts = path.replace(/[\\/]+$/, "").split(/[\\/]/);
-  return parts.at(-1) ?? path;
 }
 
 // The directory portion of an absolute path, shown dimmed beside the file name.
@@ -117,7 +113,7 @@ function FileGroup(props: { file: FileMatches }) {
   );
 }
 
-export default function Search() {
+export default function Search(): JSX.Element {
   let timer: number | undefined;
 
   // Debounce a query or option change into a single search.

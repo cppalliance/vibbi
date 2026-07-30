@@ -334,32 +334,3 @@ export async function highlightCodeBlock(code: string, info: string): Promise<st
   }
   return sanitizeHtml(highlightToHtml(code, info));
 }
-
-// Wires up copy-code buttons under a container via one delegated click handler,
-// so it survives bubbles being re-rendered. On click it reads the raw code back
-// off the block's `<code>` text and writes it to the clipboard, flashing a
-// brief "Copied" confirmation. Call once with the transcript element.
-export function installCodeCopy(root: HTMLElement): void {
-  root.addEventListener("click", (event) => {
-    const target = event.target as HTMLElement | null;
-    const button = target?.closest?.(".vibbi-chat-copy") as HTMLElement | null;
-    if (!button) {
-      return;
-    }
-    const code = button.closest("pre")?.querySelector("code");
-    void copyText(code?.textContent ?? "", button);
-  });
-}
-
-async function copyText(text: string, button: HTMLElement): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    return;
-  }
-  const original = button.textContent;
-  button.textContent = "Copied";
-  window.setTimeout(() => {
-    button.textContent = original;
-  }, 1200);
-}

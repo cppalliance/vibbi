@@ -29,7 +29,9 @@ function documentWords(text: string): string[] {
 // token under the cursor. Returns null when there is no word to complete and
 // completion was not explicitly requested, so it stays quiet while typing
 // whitespace.
-export function keywordCompletions(languageId: LanguageId) {
+export function keywordCompletions(
+  languageId: LanguageId,
+): (context: CompletionContext) => CompletionResult | null {
   const keywords = LANGUAGE_KEYWORDS[languageId];
   return (context: CompletionContext): CompletionResult | null => {
     const token = context.matchBefore(WORD);

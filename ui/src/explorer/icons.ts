@@ -12,6 +12,8 @@
 // extension, then the default. The result is an icon *id* (e.g. "typescript",
 // "folder-src-open"); turning that id into a rendered SVG is the separate,
 // DOM-facing concern of `iconSvgs.ts`.
+import { basename } from "../services/path";
+
 import {
   file,
   folder,
@@ -26,17 +28,11 @@ export const DEFAULT_FILE_ICON = file;
 export const DEFAULT_FOLDER_ICON = folder;
 export const DEFAULT_FOLDER_OPEN_ICON = folderExpanded;
 
-// The last path segment of a name or path, tolerating either slash and a
-// trailing separator. Kept local so this module stays free of other imports.
-export function baseName(pathOrName: string): string {
-  return pathOrName.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
-}
-
 // Resolves a file's icon id: exact file name first, then the longest matching
 // compound extension (so "a.test.ts" prefers a "test.ts" icon over a "ts" one),
 // then the default file icon.
 function fileIconName(name: string): string {
-  const base = baseName(name).toLowerCase();
+  const base = basename(name).toLowerCase();
   const byName = fileNames[base];
   if (byName) {
     return byName;
@@ -57,7 +53,7 @@ function fileIconName(name: string): string {
 // closed id with an "-open" suffix (a material-icon-theme invariant the manifest
 // generator asserts), so a single closed-name table covers both states.
 function folderIconName(name: string, expanded: boolean): string {
-  const base = baseName(name).toLowerCase();
+  const base = basename(name).toLowerCase();
   const byName = folderNames[base];
   if (byName) {
     return expanded ? `${byName}-open` : byName;

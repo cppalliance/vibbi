@@ -33,9 +33,11 @@ import {
   type Message,
 } from "./conversation";
 import { installExternalLinkOpener } from "./links";
-import { installCodeCopy, renderMarkdownHighlighted } from "./markdown";
+import { renderMarkdownHighlighted } from "./markdown";
+import { installCodeCopy } from "./copyCode";
 import { createStreamController, detectSanitizerBreach, type StreamController } from "./streaming";
-import { isAtBottom, shouldFollow } from "./scroll";
+import { FollowController } from "./follow";
+import { DEFAULT_MODEL, modelOptionsFor } from "./modelSelect";
 import {
   DEFAULT_CONVERSATION_ID,
   cancelChat,
@@ -44,19 +46,6 @@ import {
   setChatModel,
   subscribeChatDelta,
 } from "../services/chat";
-
-// A curated model list for the selector. The persisted model is merged in so
-// the current selection is always present even if it is not one of these.
-const DEFAULT_MODEL = "claude-opus-4-6";
-const MODEL_OPTIONS: readonly string[] = [
-  DEFAULT_MODEL,
-  "claude-sonnet-4-5",
-  "claude-haiku-4-5",
-];
-
-// How close to the bottom (px) still counts as "at bottom" for the follow
-// decision, absorbing sub-pixel rounding and a line's leading.
-const FOLLOW_THRESHOLD_PX = 32;
 
 class ChatPanel implements IContentRenderer {
   private readonly root: HTMLElement;
@@ -88,13 +77,8 @@ class ChatPanel implements IContentRenderer {
   private disposed = false;
   private idCounter = 0;
 
-  // Stick-to-bottom state. `userDetached` flips true once the user scrolls up,
-  // pausing auto-follow until they return to the bottom (or hit the jump
-  // button); the ResizeObserver coalesces content-growth follows through a
-  // single pending rAF (0 = none).
-  private resizeObserver: ResizeObserver | null = null;
-  private rafId = 0;
-  private userDetached = false;
+  // Keeps the latest turn in view unless the user scrolled up (see follow.ts).
+  private readonly follow: FollowController;
 
   constructor() {
     this.root = document.createElement("div");
@@ -184,29 +168,11 @@ class ChatPanel implements IContentRenderer {
       void setChatModel(this.modelSelect.value);
     });
 
-    // Stick-to-bottom tracking: a user scroll detaches/reattaches, the jump
-    // button reattaches on click, and content growth coalesces into one rAF.
-    this.transcript.addEventListener("scroll", this.onScroll, { passive: true });
-    this.jumpButton.addEventListener("click", this.onJump);
-    this.resizeObserver = new ResizeObserver(() => this.scheduleFollow());
-    this.resizeObserver.observe(this.content);
+    // Stick-to-bottom tracking (scroll/jump listeners + content-growth follow).
+    this.follow = new FollowController(this.transcript, this.content, this.jumpButton);
 
     this.applyStreamingUi();
   }
-
-  // Recomputes attachment on every scroll: reaching the bottom reattaches
-  // (resumes follow, hides the button); scrolling up detaches (shows it).
-  private readonly onScroll = (): void => {
-    this.userDetached = !this.atBottom();
-    this.updateJumpButton();
-  };
-
-  // The jump button (and returning to the bottom) reattaches and snaps down.
-  private readonly onJump = (): void => {
-    this.userDetached = false;
-    this.pinToBottom();
-    this.updateJumpButton();
-  };
 
   get element(): HTMLElement {
     return this.root;
@@ -236,18 +202,8 @@ class ChatPanel implements IContentRenderer {
   dispose(): void {
     this.disposed = true;
     // Tear down the scroll machinery first so a queued follow cannot touch the
-    // detached DOM: stop observing growth, drop the pending rAF, and remove the
-    // scroll/jump listeners.
-    if (this.resizeObserver) {
-      this.resizeObserver.disconnect();
-      this.resizeObserver = null;
-    }
-    if (this.rafId !== 0) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = 0;
-    }
-    this.transcript.removeEventListener("scroll", this.onScroll);
-    this.jumpButton.removeEventListener("click", this.onJump);
+    // detached DOM.
+    this.follow.dispose();
     // Stop any in-flight stream so the backend reaps its task and connection.
     if (this.state.streaming) {
       void cancelChat(this.conversationId);
@@ -300,7 +256,7 @@ class ChatPanel implements IContentRenderer {
     this.state = next;
     this.reconcile();
     this.applyStreamingUi();
-    this.scheduleFollow();
+    this.follow.schedule();
   }
 
   // Reconciles transcript bubbles from the message list: create new bubbles,
@@ -448,11 +404,8 @@ class ChatPanel implements IContentRenderer {
 
   // Rebuilds the model dropdown, ensuring `selected` is present and chosen.
   private setModelOptions(selected: string): void {
-    const models = MODEL_OPTIONS.includes(selected)
-      ? [...MODEL_OPTIONS]
-      : [selected, ...MODEL_OPTIONS];
     this.modelSelect.replaceChildren(
-      ...models.map((model) => {
+      ...modelOptionsFor(selected).map((model) => {
         const option = document.createElement("option");
         option.value = model;
         option.textContent = model;
@@ -466,45 +419,6 @@ class ChatPanel implements IContentRenderer {
   private autoGrow(): void {
     this.composer.style.height = "auto";
     this.composer.style.height = `${Math.min(this.composer.scrollHeight, 160)}px`;
-  }
-
-  // Coalesces follow work (from a state change or content growth) into a single
-  // pending rAF: on the frame, reinforce the bottom pin when still following,
-  // then refresh the button. overflow-anchor does the jitter-free pinning; this
-  // is an idempotent backstop that stays a no-op when already pinned.
-  private scheduleFollow(): void {
-    if (this.rafId !== 0 || this.disposed) {
-      return;
-    }
-    this.rafId = requestAnimationFrame(() => {
-      this.rafId = 0;
-      if (this.disposed) {
-        return;
-      }
-      if (shouldFollow(this.atBottom(), this.userDetached)) {
-        this.pinToBottom();
-      }
-      this.updateJumpButton();
-    });
-  }
-
-  private atBottom(): boolean {
-    return isAtBottom(
-      this.transcript.scrollTop,
-      this.transcript.scrollHeight,
-      this.transcript.clientHeight,
-      FOLLOW_THRESHOLD_PX,
-    );
-  }
-
-  private pinToBottom(): void {
-    this.transcript.scrollTop = this.transcript.scrollHeight;
-  }
-
-  // The button is shown only while detached (user scrolled up); attached or
-  // at-bottom hides it.
-  private updateJumpButton(): void {
-    this.jumpButton.hidden = !this.userDetached;
   }
 
   private nextId(): string {
