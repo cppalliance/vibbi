@@ -4,6 +4,8 @@
 // that keeps the reactive surface small (no context provider, no store object).
 import { createSignal } from "solid-js";
 
+import { focusSidebar, setSidebarVisible } from "./dock";
+
 // The activity-bar views the side bar can show. The closed set lives here with
 // the state it types, so the signal and every `showView` caller cannot drift
 // onto an unknown view id.
@@ -32,13 +34,20 @@ const [activeView, setActiveView] = createSignal<ViewId>("explorer");
 
 export { sideBarOpen, activeView };
 
-// Flips the side bar between shown and hidden.
+// Flips the side bar between shown and hidden. `sideBarOpen` stays the source of
+// truth for the activity-bar active indicator; the dock call hides/shows the
+// docked side bar non-destructively (its width and Explorer state survive).
 export function toggleSideBar(): void {
-  setSideBarOpen((open) => !open);
+  const next = !sideBarOpen();
+  setSideBarOpen(next);
+  setSidebarVisible(next);
 }
 
-// Shows the side bar and selects `view`. Used by the activity bar.
+// Shows the side bar and selects `view`. Used by the activity bar: it reveals
+// and focuses the docked side bar so clicking an icon always brings it forward.
 export function showView(view: ViewId): void {
   setActiveView(view);
   setSideBarOpen(true);
+  setSidebarVisible(true);
+  focusSidebar();
 }

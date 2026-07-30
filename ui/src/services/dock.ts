@@ -5,6 +5,7 @@
 import type { DockviewApi } from "dockview-core";
 
 import { buildDefaultLayout } from "../shell/defaultLayout";
+import { SIDEBAR_PANEL_ID } from "../shell/sidebarPanel";
 
 let api: DockviewApi | null = null;
 
@@ -39,4 +40,25 @@ export function focusPanel(id: string): boolean {
   }
   panel.api.setActive();
   return true;
+}
+
+// Hides or shows the docked side bar without destroying it. Toggling the panel's
+// GROUP visibility (dockview-core 7.0.4) preserves the Explorer's state and the
+// side bar's width across hides, unlike a remove/re-add. No-op when the dock or
+// the side bar panel is absent (unit test or non-Tauri preview).
+export function setSidebarVisible(visible: boolean): void {
+  api?.getPanel(SIDEBAR_PANEL_ID)?.group.api.setVisible(visible);
+}
+
+// Brings the side bar to the front and gives it focus, so clicking an
+// activity-bar icon reveals and focuses it. No-op when the dock or panel is
+// absent.
+export function focusSidebar(): void {
+  api?.getPanel(SIDEBAR_PANEL_ID)?.api.setActive();
+}
+
+// Updates the side bar tab title (e.g. to track the active activity-bar view).
+// No-op when the dock or panel is absent.
+export function setSidebarTitle(title: string): void {
+  api?.getPanel(SIDEBAR_PANEL_ID)?.api.setTitle(title);
 }

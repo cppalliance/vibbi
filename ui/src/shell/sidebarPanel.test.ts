@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   SIDEBAR_PANEL_ID,
+  activityBarClick,
   needsSidebarPanel,
   sideBarViewKind,
 } from "./sidebarPanel";
@@ -15,6 +16,21 @@ describe("sideBarViewKind", () => {
   it("falls back to a placeholder for views without a body yet", () => {
     expect(sideBarViewKind("scm")).toBe("placeholder");
     expect(sideBarViewKind("run")).toBe("placeholder");
+  });
+});
+
+describe("activityBarClick", () => {
+  it("collapses when the active view's icon is clicked while open", () => {
+    expect(activityBarClick("explorer", "explorer", true)).toBe("collapse");
+  });
+
+  it("shows when the active view's icon is clicked while collapsed", () => {
+    expect(activityBarClick("explorer", "explorer", false)).toBe("show");
+  });
+
+  it("shows when a different view's icon is clicked", () => {
+    expect(activityBarClick("search", "explorer", true)).toBe("show");
+    expect(activityBarClick("search", "explorer", false)).toBe("show");
   });
 });
 

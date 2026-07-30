@@ -32,6 +32,22 @@ export function sideBarViewKind(view: ViewId): SideBarViewKind {
   return "placeholder";
 }
 
+// What the activity bar does when a view icon is clicked. Clicking the already
+// active view while the side bar is open collapses it (VS Code behavior); any
+// other click shows that view. Pure so the decision is testable without the
+// dock or a webview.
+export type ActivityBarClick = "collapse" | "show";
+
+// The activity-bar click decision. `clicked` is the icon pressed, `active` the
+// currently selected view, `open` whether the side bar is visible.
+export function activityBarClick(
+  clicked: ViewId,
+  active: ViewId,
+  open: boolean,
+): ActivityBarClick {
+  return clicked === active && open ? "collapse" : "show";
+}
+
 // Whether a restored layout is missing the side bar panel and therefore needs it
 // added. `buildDefaultLayout` only runs on a first run, so a returning user with
 // a persisted layout (saved before the side bar was dockable) would otherwise

@@ -6,12 +6,13 @@
 // toggle them too. This component also mounts the interaction surfaces (command
 // palette, quick open, notifications, context menus) and owns the global
 // keybindings.
-import { For, onCleanup, onMount, type JSX } from "solid-js";
+import { For, createEffect, onCleanup, onMount, type JSX } from "solid-js";
 
 import Dock from "./Dock";
 import { ResizeHandles } from "./ResizeHandles";
 import { TitleBar } from "./TitleBar";
 import "./shell.css";
+import { activityBarClick } from "./sidebarPanel";
 import {
   openCommandPalette,
   openQuickOpen,
@@ -22,6 +23,7 @@ import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import { openBrowserPanel } from "../services/browser";
 import { openChatPanel } from "../services/chat";
+import { setSidebarTitle } from "../services/dock";
 import { newUntitledDocument, saveActiveDocument } from "../services/editor";
 import { notifyInfo } from "../services/notifications";
 import { initTheme } from "../services/theme";
@@ -48,12 +50,19 @@ export default function Shell(): JSX.Element {
 
   // Clicking the active view's icon toggles the side bar, matching VS Code.
   const selectView = (id: ViewId) => {
-    if (id === activeView() && sideBarOpen()) {
+    if (activityBarClick(id, activeView(), sideBarOpen()) === "collapse") {
       toggleSideBar();
     } else {
       showView(id);
     }
   };
+
+  // Keep the docked side bar's tab title tracking the active view, so it reads
+  // "Search" when Search is active rather than staying on "Explorer". The dock
+  // call is a no-op until the side bar panel exists.
+  createEffect(() => {
+    setSidebarTitle(viewLabel(activeView()));
+  });
 
   // Restore the persisted zoom factor now that the shell (and therefore the
   // webview) is mounted; a first run resolves to 100%.
