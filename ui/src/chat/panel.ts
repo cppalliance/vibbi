@@ -34,6 +34,7 @@ import {
 } from "./conversation";
 import { installCodeCopy, renderMarkdownHighlighted } from "./markdown";
 import { createStreamController, detectSanitizerBreach, type StreamController } from "./streaming";
+import { isAtBottom, shouldFollow } from "./scroll";
 import {
   DEFAULT_CONVERSATION_ID,
   cancelChat,
@@ -51,9 +52,16 @@ const MODEL_OPTIONS: readonly string[] = [
   "claude-haiku-4-5",
 ];
 
+// How close to the bottom (px) still counts as "at bottom" for the follow
+// decision, absorbing sub-pixel rounding and a line's leading.
+const FOLLOW_THRESHOLD_PX = 32;
+
 class ChatPanel implements IContentRenderer {
   private readonly root: HTMLElement;
   private readonly transcript: HTMLElement;
+  private readonly content: HTMLElement;
+  private readonly anchor: HTMLElement;
+  private readonly jumpButton: HTMLButtonElement;
   private readonly composer: HTMLTextAreaElement;
   private readonly sendButton: HTMLButtonElement;
   private readonly stopButton: HTMLButtonElement;
@@ -78,14 +86,45 @@ class ChatPanel implements IContentRenderer {
   private disposed = false;
   private idCounter = 0;
 
+  // Stick-to-bottom state. `userDetached` flips true once the user scrolls up,
+  // pausing auto-follow until they return to the bottom (or hit the jump
+  // button); the ResizeObserver coalesces content-growth follows through a
+  // single pending rAF (0 = none).
+  private resizeObserver: ResizeObserver | null = null;
+  private rafId = 0;
+  private userDetached = false;
+
   constructor() {
     this.root = document.createElement("div");
     this.root.className = "vibbi-chat-panel";
+
+    const transcriptWrap = document.createElement("div");
+    transcriptWrap.className = "vibbi-chat-transcript-wrap";
 
     this.transcript = document.createElement("div");
     this.transcript.className = "vibbi-chat-transcript";
     this.transcript.setAttribute("role", "log");
     this.transcript.setAttribute("aria-live", "polite");
+
+    this.content = document.createElement("div");
+    this.content.className = "vibbi-chat-transcript-content";
+
+    // The bottom sentinel: the sole scroll-anchor target, so appended content
+    // keeps the viewport pinned to the bottom. Always the last child of content.
+    this.anchor = document.createElement("div");
+    this.anchor.className = "vibbi-chat-anchor";
+    this.anchor.setAttribute("aria-hidden", "true");
+    this.content.append(this.anchor);
+    this.transcript.append(this.content);
+
+    this.jumpButton = document.createElement("button");
+    this.jumpButton.type = "button";
+    this.jumpButton.className = "vibbi-chat-jump";
+    this.jumpButton.textContent = "Jump to latest";
+    this.jumpButton.hidden = true;
+
+    transcriptWrap.append(this.transcript, this.jumpButton);
+
     // Delegated copy-code handler for the Shiki code blocks rendered into the
     // transcript; one listener covers every bubble, now and after re-render.
     installCodeCopy(this.transcript);
@@ -122,7 +161,7 @@ class ChatPanel implements IContentRenderer {
 
     controls.append(this.modelSelect, spacer, this.stopButton, this.sendButton);
     composerWrap.append(this.composer, controls);
-    this.root.append(this.transcript, composerWrap);
+    this.root.append(transcriptWrap, composerWrap);
 
     composerWrap.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -140,8 +179,29 @@ class ChatPanel implements IContentRenderer {
       void setChatModel(this.modelSelect.value);
     });
 
+    // Stick-to-bottom tracking: a user scroll detaches/reattaches, the jump
+    // button reattaches on click, and content growth coalesces into one rAF.
+    this.transcript.addEventListener("scroll", this.onScroll, { passive: true });
+    this.jumpButton.addEventListener("click", this.onJump);
+    this.resizeObserver = new ResizeObserver(() => this.scheduleFollow());
+    this.resizeObserver.observe(this.content);
+
     this.applyStreamingUi();
   }
+
+  // Recomputes attachment on every scroll: reaching the bottom reattaches
+  // (resumes follow, hides the button); scrolling up detaches (shows it).
+  private readonly onScroll = (): void => {
+    this.userDetached = !this.atBottom();
+    this.updateJumpButton();
+  };
+
+  // The jump button (and returning to the bottom) reattaches and snaps down.
+  private readonly onJump = (): void => {
+    this.userDetached = false;
+    this.pinToBottom();
+    this.updateJumpButton();
+  };
 
   get element(): HTMLElement {
     return this.root;
@@ -170,6 +230,19 @@ class ChatPanel implements IContentRenderer {
 
   dispose(): void {
     this.disposed = true;
+    // Tear down the scroll machinery first so a queued follow cannot touch the
+    // detached DOM: stop observing growth, drop the pending rAF, and remove the
+    // scroll/jump listeners.
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    if (this.rafId !== 0) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+    this.transcript.removeEventListener("scroll", this.onScroll);
+    this.jumpButton.removeEventListener("click", this.onJump);
     // Stop any in-flight stream so the backend reaps its task and connection.
     if (this.state.streaming) {
       void cancelChat(this.conversationId);
@@ -222,7 +295,7 @@ class ChatPanel implements IContentRenderer {
     this.state = next;
     this.reconcile();
     this.applyStreamingUi();
-    this.scrollToLatest();
+    this.scheduleFollow();
   }
 
   // Reconciles transcript bubbles from the message list: create new bubbles,
@@ -234,7 +307,8 @@ class ChatPanel implements IContentRenderer {
       if (!bubble) {
         bubble = this.createBubble(message);
         this.bubbles.set(message.id, bubble);
-        this.transcript.append(bubble);
+        // Keep the anchor sentinel last so it stays the scroll-anchor target.
+        this.content.insertBefore(bubble, this.anchor);
       }
       this.updateBubble(bubble, message);
     }
@@ -389,9 +463,43 @@ class ChatPanel implements IContentRenderer {
     this.composer.style.height = `${Math.min(this.composer.scrollHeight, 160)}px`;
   }
 
-  // Keeps the latest turn in view as it streams.
-  private scrollToLatest(): void {
+  // Coalesces follow work (from a state change or content growth) into a single
+  // pending rAF: on the frame, reinforce the bottom pin when still following,
+  // then refresh the button. overflow-anchor does the jitter-free pinning; this
+  // is an idempotent backstop that stays a no-op when already pinned.
+  private scheduleFollow(): void {
+    if (this.rafId !== 0 || this.disposed) {
+      return;
+    }
+    this.rafId = requestAnimationFrame(() => {
+      this.rafId = 0;
+      if (this.disposed) {
+        return;
+      }
+      if (shouldFollow(this.atBottom(), this.userDetached)) {
+        this.pinToBottom();
+      }
+      this.updateJumpButton();
+    });
+  }
+
+  private atBottom(): boolean {
+    return isAtBottom(
+      this.transcript.scrollTop,
+      this.transcript.scrollHeight,
+      this.transcript.clientHeight,
+      FOLLOW_THRESHOLD_PX,
+    );
+  }
+
+  private pinToBottom(): void {
     this.transcript.scrollTop = this.transcript.scrollHeight;
+  }
+
+  // The button is shown only while detached (user scrolled up); attached or
+  // at-bottom hides it.
+  private updateJumpButton(): void {
+    this.jumpButton.hidden = !this.userDetached;
   }
 
   private nextId(): string {

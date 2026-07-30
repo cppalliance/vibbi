@@ -12,15 +12,72 @@
   font: var(--font-size-ui) / var(--line-height-ui) var(--font-ui);
 }
 
-/* Transcript: the scrolling message list; grows to fill above the composer. */
+/* Transcript wrap: the positioning context for the floating jump-to-latest
+   button so it stays put over the transcript viewport while the list scrolls
+   beneath it. Fills the space above the composer. */
+.vibbi-chat-transcript-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+/* Transcript: the scrolling message list. `overflow-anchor` is the primary
+   stick-to-bottom mechanism: the bottom sentinel below is the sole anchor, so
+   appended content keeps the viewport pinned to the bottom (jitter-free) when
+   already there, while messages opt out so the browser never anchors mid-list.
+   The JS layer only detaches on user scroll-up and reinforces the pin. */
 .vibbi-chat-transcript {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-5);
+  overflow-anchor: auto;
+}
+
+/* Content column: holds the bubbles and the anchor sentinel. Carries the list
+   padding and gap (the scroll container itself stays a bare viewport). */
+.vibbi-chat-transcript-content {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.vibbi-chat-transcript-content > .vibbi-chat-msg {
+  overflow-anchor: none;
+}
+
+/* Bottom sentinel: the only element the scroll container anchors to, so growth
+   above it keeps it (and the viewport) pinned to the bottom. */
+.vibbi-chat-anchor {
+  overflow-anchor: auto;
+  height: 1px;
+  flex: 0 0 auto;
+}
+
+/* Floating jump-to-latest affordance: shown only while the user has scrolled up
+   (detached). Anchored to the transcript wrap so it does not scroll away. */
+.vibbi-chat-jump {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-5);
+  transform: translateX(-50%);
+  padding: var(--space-2) var(--space-4);
+  font: var(--font-size-small) var(--font-ui);
+  color: var(--text-primary);
+  background: var(--bg-dropdown);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  box-shadow: var(--vibbi-shadow-overlay);
+  cursor: pointer;
+}
+
+.vibbi-chat-jump:hover {
+  background: var(--hover-bg);
+}
+
+.vibbi-chat-jump[hidden] {
+  display: none;
 }
 
 .vibbi-chat-msg {
