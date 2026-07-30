@@ -36,7 +36,7 @@ import {
 } from "../services/fs";
 import { notifyError } from "../services/notifications";
 import { dirname, joinPath } from "../services/path";
-import { showQuickInput } from "../services/quickOpen";
+import { showConfirm, showQuickInput } from "../services/quickOpen";
 import { iconForEntry } from "./icons";
 import { iconSvg } from "./iconSvgs";
 import { flattenVisibleTree, type TreeRow } from "./tree";
@@ -159,9 +159,20 @@ async function promptRename(entry: DirEntry): Promise<void> {
   }
 }
 
-// Moves `entry` to the OS trash and reloads its parent so the row disappears.
-// A failure is surfaced as a notification.
+// Confirms, then moves `entry` to the OS trash and reloads its parent so the
+// row disappears. The confirmation matches VS Code / Cursor (delete is guarded
+// even though the trash is recoverable). A failure is surfaced as a
+// notification.
 async function trashEntry(entry: DirEntry): Promise<void> {
+  const confirmed = await showConfirm({
+    message: `Are you sure you want to delete '${entry.name}'?`,
+    detail: "You can restore it from the OS trash.",
+    confirmLabel: "Delete",
+    danger: true,
+  });
+  if (!confirmed) {
+    return;
+  }
   try {
     await deleteToTrash(entry.path);
     await loadChildren(dirname(entry.path));

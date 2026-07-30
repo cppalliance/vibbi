@@ -7,10 +7,12 @@ import { Match, Switch } from "solid-js";
 import {
   activeQuickRequest,
   closeQuickOpen,
+  type QuickConfirmRequest,
   type QuickInputRequest,
   type QuickPickItem,
   type QuickPickRequest,
 } from "../services/quickOpen";
+import { QuickConfirm } from "./QuickConfirm";
 import { QuickInput } from "./QuickInput";
 import { QuickPick } from "./QuickPick";
 
@@ -51,6 +53,28 @@ export function QuickOverlay() {
               onCancel={() => {
                 closeQuickOpen();
                 input.resolve(undefined);
+              }}
+            />
+          );
+        })()}
+      </Match>
+      <Match when={request()?.kind === "confirm"}>
+        {(() => {
+          const confirm = request() as QuickConfirmRequest;
+          return (
+            <QuickConfirm
+              message={confirm.message}
+              detail={confirm.detail}
+              confirmLabel={confirm.confirmLabel}
+              cancelLabel={confirm.cancelLabel}
+              danger={confirm.danger}
+              onConfirm={() => {
+                closeQuickOpen();
+                confirm.resolve(true);
+              }}
+              onCancel={() => {
+                closeQuickOpen();
+                confirm.resolve(false);
               }}
             />
           );

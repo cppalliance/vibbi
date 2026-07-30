@@ -38,7 +38,27 @@ export interface QuickInputRequest {
   readonly resolve: (value: string | undefined) => void;
 }
 
-export type QuickRequest = QuickPickRequest | QuickInputRequest;
+// A request to show a modal confirmation with a confirm and a cancel action.
+export interface QuickConfirmRequest {
+  readonly kind: "confirm";
+  // The primary question, e.g. "Are you sure you want to delete 'x.ts'?".
+  readonly message: string;
+  // Optional secondary line (e.g. "You can restore it from the Recycle Bin").
+  readonly detail?: string;
+  // The confirm button label (defaults to "OK").
+  readonly confirmLabel?: string;
+  // The cancel button label (defaults to "Cancel").
+  readonly cancelLabel?: string;
+  // Styles the confirm button as destructive when true.
+  readonly danger?: boolean;
+  // Resolves true when confirmed, false when cancelled/dismissed.
+  readonly resolve: (confirmed: boolean) => void;
+}
+
+export type QuickRequest =
+  | QuickPickRequest
+  | QuickInputRequest
+  | QuickConfirmRequest;
 
 const [active, setActive] = createSignal<QuickRequest | null>(null);
 
@@ -72,6 +92,18 @@ export function showQuickInput(
 ): Promise<string | undefined> {
   return new Promise((resolve) => {
     setActive({ ...options, kind: "input", resolve });
+  });
+}
+
+// Opens a modal confirmation and resolves true when the user confirms, false
+// when they cancel or dismiss it (Esc / backdrop). Reusable for any "are you
+// sure?" flow (e.g. deleting a file), replacing an OS-native dialog with the
+// app's own styled overlay so it looks like the rest of the workbench.
+export function showConfirm(
+  options: Omit<QuickConfirmRequest, "kind" | "resolve">,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    setActive({ ...options, kind: "confirm", resolve });
   });
 }
 

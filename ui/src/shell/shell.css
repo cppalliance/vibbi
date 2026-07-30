@@ -794,6 +794,70 @@ body,
   color: var(--vibbi-fg-dim);
 }
 
+/* Modal confirmation (delete, and any other are-you-sure flow) */
+.vibbi-confirm {
+  width: min(420px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  background: var(--vibbi-overlay);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--vibbi-radius-md);
+  box-shadow: var(--vibbi-shadow-overlay);
+}
+
+.vibbi-confirm-message {
+  color: var(--vibbi-fg);
+  font-weight: 600;
+}
+
+.vibbi-confirm-detail {
+  color: var(--vibbi-fg-dim);
+  font-size: var(--vibbi-font-size-sm);
+}
+
+.vibbi-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.vibbi-confirm-button {
+  padding: 5px 14px;
+  background: var(--vibbi-input-bg);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--vibbi-radius);
+  color: var(--vibbi-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.vibbi-confirm-button:hover {
+  background: var(--vibbi-selected);
+}
+
+.vibbi-confirm-button.primary {
+  background: var(--vibbi-accent);
+  border-color: var(--vibbi-accent);
+  color: #ffffff;
+}
+
+.vibbi-confirm-button.primary:hover {
+  background: var(--vibbi-accent-hover);
+}
+
+.vibbi-confirm-button.primary.danger {
+  background: var(--vibbi-error);
+  border-color: var(--vibbi-error);
+}
+
+.vibbi-confirm-button:focus-visible {
+  outline: 2px solid var(--vibbi-focus);
+  outline-offset: 1px;
+}
+
 /* Notification toasts */
 .vibbi-toasts {
   position: fixed;
