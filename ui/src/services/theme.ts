@@ -5,7 +5,7 @@
 // the `data-theme` attribute on <html> and the whole shell restyles.
 import { createSignal } from "solid-js";
 
-import { loadSettings, saveSettings } from "./settings";
+import { initSettings, updateSettings } from "./settings";
 
 // The available color themes. Dark is the default (the base `:root` token set);
 // light is the `[data-theme="light"]` override in tokens.css.
@@ -46,13 +46,13 @@ export function setTheme(next: Theme): void {
 export function toggleTheme(): void {
   const next = nextTheme(theme());
   setTheme(next);
-  void saveSettings({ theme: next });
+  void updateSettings({ theme: next });
 }
 
 // Loads the persisted theme (falling back to the default) and applies it. Call
 // once at startup, before the shell paints, so there is no flash of the wrong
 // theme.
 export async function initTheme(): Promise<void> {
-  const settings = await loadSettings();
+  const settings = await initSettings();
   setTheme(settings.theme ?? DEFAULT_THEME);
 }

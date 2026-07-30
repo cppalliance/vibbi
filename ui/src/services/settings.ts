@@ -10,22 +10,56 @@ import type { Theme } from "./theme";
 // settings file still loads; missing fields fall back to their defaults.
 export interface Settings {
   readonly theme?: Theme;
+  // The UI zoom factor (1.0 is 100%); see the zoom service for the range.
+  readonly zoom?: number;
+}
+
+// The last known settings, kept in memory so `updateSettings` can merge a
+// single-field change without re-reading the file and without clobbering the
+// other fields. Seeded by the shared `initSettings` load at startup.
+let current: Settings = {};
+
+// Memoizes the one-time startup load. The first caller starts the read; every
+// later caller awaits the same promise, so the settings file is read exactly
+// once no matter how many startup readers (theme, zoom, ...) ask for it.
+let initPromise: Promise<Settings> | null = null;
+
+// Merges `patch` onto `base` and returns a new object, preserving the fields
+// the patch does not mention. Pure (no cache, no IPC) so the merge behaviour is
+// unit-testable on its own. Last write wins per field.
+export function mergeSettings(
+  base: Settings,
+  patch: Partial<Settings>,
+): Settings {
+  return { ...base, ...patch };
 }
 
 // Reads and parses the persisted settings, or an empty object when none were
 // saved, the backend is unavailable (a plain browser preview), or the stored
-// JSON is unreadable.
+// JSON is unreadable. The result also seeds the in-memory copy used for merges.
 export async function loadSettings(): Promise<Settings> {
   try {
     const raw = await commands.loadSettings();
-    return raw ? (JSON.parse(raw) as Settings) : {};
+    current = raw ? (JSON.parse(raw) as Settings) : {};
   } catch (err) {
     console.warn("load_settings failed", err);
-    return {};
+    current = {};
   }
+  return current;
 }
 
-// Persists the settings object. A failed write is swallowed to a console
+// Loads the persisted settings exactly once and seeds the in-memory cache,
+// memoizing the load so concurrent startup readers share a single IPC call. The
+// cache is only trusted as "loaded" after this resolves; await it before any
+// settings-dependent startup work.
+export function initSettings(): Promise<Settings> {
+  if (!initPromise) {
+    initPromise = loadSettings();
+  }
+  return initPromise;
+}
+
+// Persists the whole settings object. A failed write is swallowed to a console
 // warning: a lost preference save must never surface as an error to the user.
 export async function saveSettings(settings: Settings): Promise<void> {
   try {
@@ -33,4 +67,17 @@ export async function saveSettings(settings: Settings): Promise<void> {
   } catch (err) {
     console.warn("save_settings failed", err);
   }
+}
+
+// Merges `patch` into the current settings and persists the result, so writing
+// one preference (e.g. zoom) preserves the others (e.g. theme). The in-memory
+// cache updates synchronously, but the disk write first awaits the one-time
+// load and re-merges on top of the loaded settings, so an early write during
+// startup can never persist over (and drop) a not-yet-loaded field. Last write
+// wins; a failed write is swallowed by `saveSettings`.
+export async function updateSettings(patch: Partial<Settings>): Promise<void> {
+  current = mergeSettings(current, patch);
+  await initSettings();
+  current = mergeSettings(current, patch);
+  await saveSettings(current);
 }

@@ -28,6 +28,7 @@ import { notifyInfo } from "../services/notifications";
 import { showQuickInput } from "../services/quickOpen";
 import { initTheme } from "../services/theme";
 import { activeView, showView, sideBarOpen, toggleSideBar } from "../services/workbench";
+import { formatZoomPercent, initZoom, resetZoom, zoom, zoomIn, zoomOut } from "../services/zoom";
 
 // The views the activity bar can select. Only Explorer has real intent for now;
 // the rest are placeholders wired to the same selection mechanism. `icon` is a
@@ -60,6 +61,12 @@ export default function Shell() {
   const activeLabel = () =>
     VIEWS.find((v) => v.id === activeView())?.label ?? "";
 
+  // Restore the persisted zoom factor now that the shell (and therefore the
+  // webview) is mounted; a first run resolves to 100%.
+  onMount(() => {
+    void initZoom();
+  });
+
   // Global keybindings for the interaction surfaces. Kept here so there is one
   // owner; individual commands still carry their hint for display.
   onMount(() => {
@@ -83,6 +90,17 @@ export default function Shell() {
       } else if (ctrl && !event.shiftKey && (event.key === "S" || event.key === "s")) {
         event.preventDefault();
         void saveActiveDocument();
+      } else if (ctrl && (event.key === "=" || event.key === "+")) {
+        // `Ctrl+=`, `Ctrl++`, and `Ctrl+Shift+=` (which yields "+" on many
+        // layouts) are all the same "zoom in" intent.
+        event.preventDefault();
+        zoomIn();
+      } else if (ctrl && event.key === "-") {
+        event.preventDefault();
+        zoomOut();
+      } else if (ctrl && event.key === "0") {
+        event.preventDefault();
+        resetZoom();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -191,6 +209,13 @@ export default function Shell() {
         <span>Ln 1, Col 1</span>
         <span>UTF-8</span>
         <span>Rust</span>
+        <span
+          class="vibbi-statusbar-item"
+          title="UI zoom"
+          onClick={() => resetZoom()}
+        >
+          {formatZoomPercent(zoom())}
+        </span>
         <span class="vibbi-statusbar-item">
           <i class="codicon codicon-bell" aria-hidden="true" />
         </span>

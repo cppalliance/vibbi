@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { loadSettingsMock, saveSettingsMock, setZoomMock } = vi.hoisted(() => ({
+  loadSettingsMock: vi.fn<() => Promise<string | null>>(),
+  saveSettingsMock: vi.fn<(settings: string) => Promise<null>>(),
+  setZoomMock: vi.fn<(factor: number) => Promise<void>>(),
+}));
+
+vi.mock("../bindings", () => ({
+  commands: {
+    loadSettings: loadSettingsMock,
+    saveSettings: saveSettingsMock,
+  },
+}));
+
+vi.mock("@tauri-apps/api/webview", () => ({
+  getCurrentWebview: () => ({ setZoom: setZoomMock }),
+}));
+
+function lastSaved(): unknown {
+  const call = saveSettingsMock.mock.calls.at(-1);
+  return call ? JSON.parse(call[0]) : undefined;
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  loadSettingsMock.mockReset();
+  saveSettingsMock.mockReset().mockResolvedValue(null);
+  setZoomMock.mockReset().mockResolvedValue(undefined);
+});
+
+describe("mergeSettings", () => {
+  it("merges onto the loaded object instead of an empty one", async () => {
+    const { mergeSettings } = await import("./settings");
+    expect(mergeSettings({ theme: "light" }, { zoom: 1.5 })).toEqual({
+      theme: "light",
+      zoom: 1.5,
+    });
+  });
+
+  it("lets the patch win per field without dropping others", async () => {
+    const { mergeSettings } = await import("./settings");
+    expect(mergeSettings({ theme: "dark", zoom: 1.0 }, { theme: "light" })).toEqual({
+      theme: "light",
+      zoom: 1.0,
+    });
+  });
+});
+
+describe("initSettings", () => {
+  it("loads the settings file exactly once even when initTheme and initZoom both run", async () => {
+    loadSettingsMock.mockResolvedValue(JSON.stringify({ theme: "light", zoom: 1.2 }));
+
+    const { initTheme } = await import("./theme");
+    const { initZoom } = await import("./zoom");
+
+    await Promise.all([initTheme(), initZoom()]);
+
+    expect(loadSettingsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("memoizes the load so repeat callers share one IPC call", async () => {
+    loadSettingsMock.mockResolvedValue(JSON.stringify({ theme: "dark" }));
+
+    const { initSettings } = await import("./settings");
+    const first = await initSettings();
+    const second = await initSettings();
+
+    expect(loadSettingsMock).toHaveBeenCalledTimes(1);
+    expect(first).toEqual({ theme: "dark" });
+    expect(second).toEqual({ theme: "dark" });
+  });
+});
+
+describe("updateSettings", () => {
+  it("persists a patch merged onto the loaded settings", async () => {
+    loadSettingsMock.mockResolvedValue(JSON.stringify({ theme: "light" }));
+
+    const { initSettings, updateSettings } = await import("./settings");
+    await initSettings();
+    await updateSettings({ zoom: 1.5 });
+
+    expect(lastSaved()).toEqual({ theme: "light", zoom: 1.5 });
+  });
+
+  it("does not clobber unloaded fields when a write races the initial load", async () => {
+    let resolveLoad: (value: string) => void = () => {};
+    loadSettingsMock.mockReturnValue(
+      new Promise<string>((resolve) => {
+        resolveLoad = resolve;
+      }),
+    );
+
+    const { initSettings, updateSettings } = await import("./settings");
+
+    const initPromise = initSettings();
+    const updatePromise = updateSettings({ zoom: 1.5 });
+
+    resolveLoad(JSON.stringify({ theme: "light" }));
+    await Promise.all([initPromise, updatePromise]);
+
+    expect(lastSaved()).toEqual({ theme: "light", zoom: 1.5 });
+  });
+
+  it("triggers the one-time load even if it is the first settings reader", async () => {
+    loadSettingsMock.mockResolvedValue(JSON.stringify({ theme: "dark" }));
+
+    const { updateSettings } = await import("./settings");
+    await updateSettings({ zoom: 0.8 });
+
+    expect(loadSettingsMock).toHaveBeenCalledTimes(1);
+    expect(lastSaved()).toEqual({ theme: "dark", zoom: 0.8 });
+  });
+});

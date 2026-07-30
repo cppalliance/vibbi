@@ -16,6 +16,7 @@ import { addFolder } from "../services/fs";
 import { openTerminalPanel } from "../services/terminal";
 import { showQuickPick } from "../services/quickOpen";
 import { toggleTheme } from "../services/theme";
+import { resetZoom, zoomIn, zoomOut } from "../services/zoom";
 import { showView, toggleSideBar } from "../services/workbench";
 import { CommandRegistry, type Command } from "./registry";
 
@@ -119,6 +120,27 @@ export function registerBuiltinCommands(): void {
       title: "Toggle Theme",
       category: "View",
       run: () => toggleTheme(),
+    },
+    {
+      id: "view.zoomIn",
+      title: "Zoom In",
+      category: "View",
+      keybinding: "Ctrl+=",
+      run: () => zoomIn(),
+    },
+    {
+      id: "view.zoomOut",
+      title: "Zoom Out",
+      category: "View",
+      keybinding: "Ctrl+-",
+      run: () => zoomOut(),
+    },
+    {
+      id: "view.resetZoom",
+      title: "Reset Zoom",
+      category: "View",
+      keybinding: "Ctrl+0",
+      run: () => resetZoom(),
     },
     {
       id: "terminal.new",
