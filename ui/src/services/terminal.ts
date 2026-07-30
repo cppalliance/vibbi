@@ -7,9 +7,16 @@
 // or a unit test) degrades to a console warning rather than throwing - the same
 // pattern the filesystem and browser services use.
 import { type UnlistenFn } from "@tauri-apps/api/event";
+import type { DockviewApi } from "dockview-core";
 
 import { commands, events } from "../bindings";
 import { getDockApi } from "./dock";
+import {
+  LEGACY_TERMINAL_PANEL_ID,
+  TERMINAL_PANEL_PREFIX,
+  isEditorPanelId,
+  isTerminalPanelId,
+} from "./panelKind";
 
 // Creates a PTY session sized `cols` by `rows`, returning its id, or null when
 // the backend is unavailable (a non-Tauri preview) or the shell fails to spawn.
@@ -50,28 +57,140 @@ export async function closeTerminal(id: number): Promise<void> {
   }
 }
 
-// Monotonic counter minting unique ids for terminal panels opened after the
-// default one (`terminal-<n>`).
-let panelCounter = 0;
+// The Dockview component every terminal tab renders with. The component name is
+// shared; only the panel IDS differ (`terminal-<n>`), so one registered
+// renderer backs every terminal tab, and each panel creates and owns its own
+// backend PTY session keyed by the id `terminalCreate` mints.
+const TERMINAL_COMPONENT = "terminal";
 
-// Opens a new terminal panel in the dock and activates it, returning its panel
-// id, or null when the dock is not mounted. New panels dock as a tab beside the
-// default terminal group when it exists. The panel's content renderer
-// (registered as the "terminal" component) creates the backend PTY.
+// The next unused terminal panel id given every existing panel id. Pure so a
+// terminal restored from the persisted layout is counted and never reissued:
+// the new id is `terminal-<max(existing terminal-<k>) + 1>`, starting at
+// `terminal-1`. The legacy singleton id `"terminal"` (the default layout still
+// seeds it) counts as number 0, so the first new tab after a restore becomes
+// `terminal-1`. Non-terminal ids are ignored. Mirrors `nextChatId`.
+export function nextTerminalId(existingIds: string[]): string {
+  let max = 0;
+  for (const id of existingIds) {
+    if (id === LEGACY_TERMINAL_PANEL_ID) {
+      continue;
+    }
+    if (!id.startsWith(TERMINAL_PANEL_PREFIX)) {
+      continue;
+    }
+    const n = Number(id.slice(TERMINAL_PANEL_PREFIX.length));
+    if (Number.isInteger(n) && n > max) {
+      max = n;
+    }
+  }
+  return `${TERMINAL_PANEL_PREFIX}${max + 1}`;
+}
+
+// The ids of the panels that are terminal tabs, in dock order.
+function terminalPanelIds(api: DockviewApi): string[] {
+  return api.panels.map((panel) => panel.id).filter(isTerminalPanelId);
+}
+
+// Locks every group that holds a terminal tab so no editor tab can be dropped
+// into it (dockview-core 7.0.4: `group.locked = true` disables the center/tab
+// drop zones), matching VS Code where editors never land in the terminal panel.
+// Programmatic tab adds (newTerminalPanel, the header "+") are unaffected, since
+// `addPanel` never consults `locked`. Mirrors `lockChatGroups`; called after
+// each terminal tab is created and on the restore reconcile in Dock.tsx. No-op
+// outside a mounted dock.
+export function lockTerminalGroups(api: DockviewApi): void {
+  for (const group of api.groups) {
+    if (group.panels.some((panel) => isTerminalPanelId(panel.id))) {
+      group.locked = true;
+    }
+  }
+}
+
+// Adds a new terminal tab and activates it. When a terminal group already
+// exists the tab docks `within` it (beside the other terminals); otherwise the
+// first terminal is created in the bottom-panel slot below an editor when one
+// exists, else at dockview's default position. Each terminal panel's content
+// renderer creates its OWN backend PTY, so every tab is a distinct session. The
+// id is allocated from the max existing `terminal-<n>` so a restored tab is
+// never collided with. Returns the new panel id.
+function addTerminalTab(api: DockviewApi): string {
+  const id = nextTerminalId(api.panels.map((panel) => panel.id));
+  const referenceId = terminalPanelIds(api)[0];
+  const editorId = api.panels.find((panel) => isEditorPanelId(panel.id))?.id;
+  const position =
+    referenceId !== undefined
+      ? { referencePanel: referenceId, direction: "within" as const }
+      : editorId !== undefined
+        ? { referencePanel: editorId, direction: "below" as const }
+        : undefined;
+  const panel = api.addPanel({
+    id,
+    component: TERMINAL_COMPONENT,
+    title: "Terminal",
+    ...(position ? { position } : {}),
+  });
+  lockTerminalGroups(api);
+  panel.api.setActive();
+  return id;
+}
+
+// Reveals the terminal group, or creates it on the first-ever open. Reveal
+// focuses the most-recently-active terminal tab (the dock's active panel when it
+// is a terminal, else the first terminal tab). Returns the focused/created panel
+// id, or null when the dock is not mounted. Mirrors `openChatPanel`.
 export function openTerminalPanel(): string | null {
   const api = getDockApi();
   if (!api) {
     return null;
   }
-  panelCounter += 1;
-  const id = `terminal-${panelCounter}`;
-  const reference = api.getPanel("terminal") ? "terminal" : undefined;
+  const ids = terminalPanelIds(api);
+  if (ids.length > 0) {
+    const active = api.activePanel;
+    const targetId =
+      active && ids.includes(active.id) ? active.id : (ids[0] as string);
+    api.getPanel(targetId)?.api.setActive();
+    return targetId;
+  }
+  return addTerminalTab(api);
+}
+
+// Always adds a NEW terminal as a tab in the terminal group and activates it.
+// When no terminal group exists yet it creates the first one (like the create
+// path in `openTerminalPanel`). Returns the new panel id, or null when the dock
+// is not mounted. Mirrors `newChatPanel`.
+export function newTerminalPanel(): string | null {
+  const api = getDockApi();
+  if (!api) {
+    return null;
+  }
+  return addTerminalTab(api);
+}
+
+// Opens a new terminal as a split beside the active terminal: a new group to the
+// right of the current terminal's group, each holding its own live PTY, matching
+// VS Code's `Ctrl+Shift+5`. Falls back to a plain new tab when no terminal is
+// open to split against. Returns the new panel id, or null when the dock is not
+// mounted.
+export function splitTerminalPanel(): string | null {
+  const api = getDockApi();
+  if (!api) {
+    return null;
+  }
+  const ids = terminalPanelIds(api);
+  const active = api.activePanel;
+  const referenceId =
+    active && ids.includes(active.id) ? active.id : ids[0];
+  if (referenceId === undefined) {
+    return addTerminalTab(api);
+  }
+  const id = nextTerminalId(api.panels.map((panel) => panel.id));
   const panel = api.addPanel({
     id,
-    component: "terminal",
+    component: TERMINAL_COMPONENT,
     title: "Terminal",
-    position: reference ? { referencePanel: reference, direction: "within" } : undefined,
+    position: { referencePanel: referenceId, direction: "right" },
   });
+  lockTerminalGroups(api);
   panel.api.setActive();
   return id;
 }

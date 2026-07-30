@@ -22,6 +22,7 @@ import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import { setSidebarTitle } from "../services/dock";
 import { closeActiveEditor, newUntitledDocument, saveActiveDocument } from "../services/editor";
+import { newTerminalPanel, splitTerminalPanel } from "../services/terminal";
 import { initTheme } from "../services/theme";
 import { activeView, showView, toggleSideBar, viewLabel } from "../services/workbench";
 import { formatZoomPercent, initZoom, resetZoom, zoom, zoomIn, zoomOut } from "../services/zoom";
@@ -57,6 +58,16 @@ export default function Shell(): JSX.Element {
       } else if (ctrl && event.shiftKey && (event.key === "F" || event.key === "f")) {
         event.preventDefault();
         showView("search");
+      } else if (ctrl && event.shiftKey && event.code === "Backquote") {
+        // New Terminal (VS Code `Ctrl+Shift+` `). Matched by physical key code
+        // because Shift rewrites `event.key` (backtick -> "~") on many layouts.
+        event.preventDefault();
+        newTerminalPanel();
+      } else if (ctrl && event.shiftKey && event.code === "Digit5") {
+        // Split Terminal (VS Code `Ctrl+Shift+5`). Matched by code since Shift
+        // rewrites `event.key` ("5" -> "%").
+        event.preventDefault();
+        splitTerminalPanel();
       } else if (ctrl && !event.shiftKey && (event.key === "P" || event.key === "p")) {
         event.preventDefault();
         openQuickOpen();

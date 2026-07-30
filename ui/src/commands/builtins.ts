@@ -8,7 +8,7 @@ import { commands as ipc } from "../bindings";
 import { openBrowserPanel } from "../services/browser";
 import { newChatPanel } from "../services/chat";
 import { notifyInfo } from "../services/notifications";
-import { resetLayout, focusPanel } from "../services/dock";
+import { resetLayout } from "../services/dock";
 import {
   SAMPLE_DOCUMENTS,
   closeActiveEditor,
@@ -17,7 +17,11 @@ import {
   saveActiveDocument,
 } from "../services/editor";
 import { addFolder } from "../services/fs";
-import { openTerminalPanel } from "../services/terminal";
+import {
+  newTerminalPanel,
+  openTerminalPanel,
+  splitTerminalPanel,
+} from "../services/terminal";
 import { showQuickPick } from "../services/quickOpen";
 import { toggleTheme } from "../services/theme";
 import { resetZoom, zoomIn, zoomOut } from "../services/zoom";
@@ -169,9 +173,21 @@ export function registerBuiltinCommands(): void {
       id: "terminal.new",
       title: "New Terminal",
       category: "Terminal",
+      keybinding: "Ctrl+Shift+`",
       run: () => {
-        if (openTerminalPanel() === null) {
+        if (newTerminalPanel() === null) {
           notifyInfo("Cannot open a terminal right now");
+        }
+      },
+    },
+    {
+      id: "terminal.split",
+      title: "Split Terminal",
+      category: "Terminal",
+      keybinding: "Ctrl+Shift+5",
+      run: () => {
+        if (splitTerminalPanel() === null) {
+          notifyInfo("Cannot split the terminal right now");
         }
       },
     },
@@ -180,7 +196,7 @@ export function registerBuiltinCommands(): void {
       title: "Focus Terminal Panel",
       category: "Terminal",
       run: () => {
-        if (!focusPanel("terminal")) {
+        if (openTerminalPanel() === null) {
           notifyInfo("Terminal panel is not open");
         }
       },

@@ -8,7 +8,7 @@ import { onCleanup, onMount, type JSX } from "solid-js";
 import "dockview-core/dist/styles/dockview.css";
 
 import { buildDefaultLayout } from "./defaultLayout";
-import { createChatHeaderAction } from "./chatHeaderAction";
+import { createTabHeaderAction } from "./tabHeaderAction";
 import { createComponent } from "./panels";
 import { loadLayout, saveLayout } from "./layout";
 import {
@@ -21,6 +21,7 @@ import { lockChatGroups } from "../services/chat";
 import { setDockApi } from "../services/dock";
 import { attachEditorTracking } from "../services/editor";
 import { dropRestoredEditorPanels } from "../services/editorGroup";
+import { lockTerminalGroups } from "../services/terminal";
 
 export default function Dock(): JSX.Element {
   let host!: HTMLDivElement;
@@ -29,10 +30,11 @@ export default function Dock(): JSX.Element {
     const api: DockviewApi = createDockview(host, {
       theme: themeAbyss,
       createComponent,
-      // A Cursor-style "+" in the chat group's tab bar. The factory runs per
-      // group; the renderer shows the button only for the group holding the
-      // chat tabs (see chatHeaderAction.ts).
-      createRightHeaderActionComponent: createChatHeaderAction,
+      // A Cursor-style "+" in the chat and terminal groups' tab bars. The
+      // factory runs per group; the renderer shows the button only for the
+      // group holding chat or terminal tabs and adapts its action to the kind
+      // (see tabHeaderAction.ts).
+      createRightHeaderActionComponent: createTabHeaderAction,
     });
 
     // Publish the live api so commands (reset layout, focus panel) can act on it.
@@ -67,9 +69,10 @@ export default function Dock(): JSX.Element {
             hideSidebarHeader(api);
             configureSidebarGroup(api);
           }
-          // Lock every restored chat group so a dragged editor tab cannot land
-          // among the agent conversations.
+          // Lock every restored chat and terminal group so a dragged editor tab
+          // cannot land among the agent conversations or in the terminal panel.
           lockChatGroups(api);
+          lockTerminalGroups(api);
           return;
         } catch (err) {
           console.warn("failed to restore layout; using defaults", err);

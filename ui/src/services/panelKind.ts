@@ -13,6 +13,16 @@ export const EDITOR_PANEL_PREFIX = "editor:";
 // is allocated by services/chat.ts; only the prefix is needed to classify one.
 export const CHAT_PANEL_PREFIX = "chat-";
 
+// Marks a Dockview panel as a terminal tab. The numeric suffix (`terminal-<n>`)
+// is allocated by services/terminal.ts; only the prefix is needed to classify
+// one.
+export const TERMINAL_PANEL_PREFIX = "terminal-";
+
+// The pre-multi-tab singleton terminal id. Unlike the legacy `"chat"` id (which
+// no fresh layout produces), the default layout still seeds this exact id, so it
+// must classify as a terminal panel for the group to be found and revealed.
+export const LEGACY_TERMINAL_PANEL_ID = "terminal";
+
 // Whether a panel id is an editor tab.
 export function isEditorPanelId(id: string): boolean {
   return id.startsWith(EDITOR_PANEL_PREFIX);
@@ -21,4 +31,12 @@ export function isEditorPanelId(id: string): boolean {
 // Whether a panel id is a chat/agent tab.
 export function isChatPanelId(id: string): boolean {
   return id.startsWith(CHAT_PANEL_PREFIX);
+}
+
+// Whether a panel id is a terminal tab: a `terminal-<n>` tab or the legacy
+// singleton `"terminal"` the default layout still seeds. `"problems"` and
+// `"output"` share the bottom panel group but are not terminals, so they do not
+// match.
+export function isTerminalPanelId(id: string): boolean {
+  return id === LEGACY_TERMINAL_PANEL_ID || id.startsWith(TERMINAL_PANEL_PREFIX);
 }

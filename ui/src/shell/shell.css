@@ -1052,24 +1052,26 @@ body,
   background-color: var(--bg-chrome);
 }
 
-/* Chat group's right-header "New Chat" action: a Cursor-style "+" that sits at
-   the end of the chat tab bar. The container fills the tab-strip height so the
-   glyph is vertically centered; it is hidden (via the `hidden` attribute) for
-   every non-chat group, so no empty box shows elsewhere. */
-.vibbi-chat-header-actions {
+/* Chat and terminal groups' right-header "new tab" action: a Cursor-style "+"
+   that sits at the end of the group's tab bar (New Agent for a chat group, New
+   Terminal for a terminal group). The container fills the tab-strip height so
+   the glyph is vertically centered; it is hidden (via the `hidden` attribute)
+   for every other group, so no empty box shows elsewhere. */
+.vibbi-tab-header-actions {
   display: flex;
   align-items: center;
   height: 100%;
   padding: 0 var(--vibbi-space-1);
 }
 
-/* The renderer sets `hidden` on non-chat groups; a display rule would otherwise
-   beat the UA [hidden] rule and leak the "+" onto every group's tab bar. */
-.vibbi-chat-header-actions[hidden] {
+/* The renderer sets `hidden` on groups with no "+"-able tab; a display rule
+   would otherwise beat the UA [hidden] rule and leak the "+" onto every group's
+   tab bar. */
+.vibbi-tab-header-actions[hidden] {
   display: none;
 }
 
-.vibbi-chat-new-action {
+.vibbi-tab-new-action {
   width: 24px;
   height: 24px;
   display: inline-flex;
@@ -1082,12 +1084,12 @@ body,
   cursor: pointer;
 }
 
-.vibbi-chat-new-action:hover {
+.vibbi-tab-new-action:hover {
   background: var(--hover-bg);
   color: var(--text-primary);
 }
 
-.vibbi-chat-new-action .codicon {
+.vibbi-tab-new-action .codicon {
   font-size: 16px;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isChatPanelId, isEditorPanelId } from "./panelKind";
+import { isChatPanelId, isEditorPanelId, isTerminalPanelId } from "./panelKind";
 
 describe("isEditorPanelId", () => {
   it("is true for editor panel ids", () => {
@@ -27,5 +27,26 @@ describe("isChatPanelId", () => {
     expect(isChatPanelId("sidebar")).toBe(false);
     // The legacy singleton id has no dash, so it is not a `chat-<n>` tab.
     expect(isChatPanelId("chat")).toBe(false);
+  });
+});
+
+describe("isTerminalPanelId", () => {
+  it("is true for terminal-<n> tabs", () => {
+    expect(isTerminalPanelId("terminal-1")).toBe(true);
+    expect(isTerminalPanelId("terminal-12")).toBe(true);
+  });
+
+  it("is true for the legacy singleton 'terminal' id the default layout seeds", () => {
+    expect(isTerminalPanelId("terminal")).toBe(true);
+  });
+
+  it("is false for the bottom-panel siblings and other regions", () => {
+    // Problems and Output share the terminal's group but are not terminals.
+    expect(isTerminalPanelId("problems")).toBe(false);
+    expect(isTerminalPanelId("output")).toBe(false);
+    expect(isTerminalPanelId("editor:welcome")).toBe(false);
+    expect(isTerminalPanelId("sidebar")).toBe(false);
+    expect(isTerminalPanelId("chat-1")).toBe(false);
+    expect(isTerminalPanelId("")).toBe(false);
   });
 });
