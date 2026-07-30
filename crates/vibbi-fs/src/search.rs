@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 use grep::matcher::Matcher;
 use grep::regex::{RegexMatcher, RegexMatcherBuilder};
 use grep::searcher::{BinaryDetection, Searcher, SearcherBuilder, Sink, SinkMatch};
-use ignore::WalkBuilder;
 use ignore::overrides::OverrideBuilder;
+use ignore::WalkBuilder;
 use serde::{Deserialize, Serialize};
 
 /// The total-match cap applied when a caller supplies no `max_results`.
@@ -386,7 +386,11 @@ mod tests {
     #[test]
     fn total_match_cap_truncates() {
         let dir = tempfile::tempdir().expect("temp dir");
-        write(dir.path(), "many.txt", "needle\nneedle\nneedle\nneedle\nneedle\n");
+        write(
+            dir.path(),
+            "many.txt",
+            "needle\nneedle\nneedle\nneedle\nneedle\n",
+        );
         let roots = vec![dir.path().to_path_buf()];
 
         let mut options = opts();
