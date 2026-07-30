@@ -54,7 +54,14 @@ export function closeQuickOpen(): void {
 export function showQuickPick<T extends QuickPickItem>(
   request: Omit<QuickPickRequest<T>, "kind">,
 ): void {
-  setActive({ ...request, kind: "pick" } as QuickPickRequest);
+  // T extends QuickPickItem, and the overlay only ever feeds items back from
+  // `request.items` (all T), so widening the callbacks to the base item type is
+  // sound. These are unavoidable variance casts, not an escape from validation.
+  const onAccept = request.onAccept as (item: QuickPickItem) => void;
+  const filter = request.filter as
+    | ((items: readonly QuickPickItem[], query: string) => QuickPickItem[])
+    | undefined;
+  setActive({ ...request, kind: "pick", onAccept, filter });
 }
 
 // Opens a single-line input prompt and resolves with the entered text, or

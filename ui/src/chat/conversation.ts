@@ -49,7 +49,7 @@ export const emptyConversation: ConversationState = {
 // message), or -1 when nothing is streaming.
 function streamingIndex(messages: readonly Message[]): number {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
-    if (messages[i].status === "streaming") {
+    if (messages[i]?.status === "streaming") {
       return i;
     }
   }
@@ -95,6 +95,9 @@ export function applyTextDelta(
   }
   const messages = state.messages.slice();
   const current = messages[idx];
+  if (!current) {
+    return state;
+  }
   messages[idx] = { ...current, content: current.content + text };
   return { ...state, messages };
 }
@@ -107,7 +110,10 @@ export function finishStream(state: ConversationState): ConversationState {
     return { ...state, streaming: false };
   }
   const messages = state.messages.slice();
-  messages[idx] = { ...messages[idx], status: "complete" };
+  const current = messages[idx];
+  if (current) {
+    messages[idx] = { ...current, status: "complete" };
+  }
   return { messages, streaming: false };
 }
 
@@ -130,7 +136,10 @@ export function recordError(
     return { messages: [...state.messages, failed], streaming: false };
   }
   const messages = state.messages.slice();
-  messages[idx] = { ...messages[idx], status: "error", error: message };
+  const current = messages[idx];
+  if (current) {
+    messages[idx] = { ...current, status: "error", error: message };
+  }
   return { messages, streaming: false };
 }
 

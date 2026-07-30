@@ -43,7 +43,8 @@ describe("applyDelta accumulation", () => {
     state = applyDelta(state, { type: "textDelta", text: "2 " });
     state = applyDelta(state, { type: "textDelta", text: "= 4" });
 
-    const assistant = state.messages[1];
+    // startTurn appended the user + assistant turns, so index 1 is present.
+    const assistant = state.messages[1]!;
     expect(assistant.content).toBe("2 + 2 = 4");
     expect(assistant.status).toBe("streaming");
     expect(state.streaming).toBe(true);
@@ -52,7 +53,8 @@ describe("applyDelta accumulation", () => {
   it("does not touch the user turn while streaming", () => {
     let state = opened("keep me");
     state = applyDelta(state, { type: "textDelta", text: "reply" });
-    expect(state.messages[0].content).toBe("keep me");
+    // Index 0 is the user turn appended by startTurn.
+    expect(state.messages[0]!.content).toBe("keep me");
   });
 });
 
@@ -63,7 +65,8 @@ describe("applyDelta finalize", () => {
     state = applyDelta(state, { type: "messageStop" });
 
     expect(state.streaming).toBe(false);
-    expect(state.messages[1]).toMatchObject({ content: "done", status: "complete" });
+    // Index 1 is the assistant turn appended by startTurn.
+    expect(state.messages[1]!).toMatchObject({ content: "done", status: "complete" });
   });
 
   it("ignores a stray textDelta after finalization instead of corrupting the turn", () => {
@@ -72,7 +75,8 @@ describe("applyDelta finalize", () => {
     state = applyDelta(state, { type: "messageStop" });
     const after = applyDelta(state, { type: "textDelta", text: "LATE" });
 
-    expect(after.messages[1].content).toBe("final");
+    // Index 1 is the assistant turn appended by startTurn.
+    expect(after.messages[1]!.content).toBe("final");
   });
 });
 
@@ -86,7 +90,8 @@ describe("applyDelta error", () => {
     });
 
     expect(state.streaming).toBe(false);
-    const assistant = state.messages[1];
+    // Index 1 is the assistant turn appended by startTurn.
+    const assistant = state.messages[1]!;
     expect(assistant.status).toBe("error");
     expect(assistant.error).toContain("ANTHROPIC_API_KEY");
     // The partial text is preserved alongside the error.

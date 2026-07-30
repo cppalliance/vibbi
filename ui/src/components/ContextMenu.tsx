@@ -14,7 +14,8 @@ export function ContextMenu() {
   let menuEl: HTMLDivElement | undefined;
   const [active, setActive] = createSignal(-1);
 
-  const isSelectable = (item: ContextMenuItem) => !item.separator && !item.disabled;
+  const isSelectable = (item: ContextMenuItem | undefined) =>
+    item !== undefined && !item.separator && !item.disabled;
 
   // When the menu opens, seed the active item to the first enabled row and move
   // focus to the menu container so it receives the keyboard events below.

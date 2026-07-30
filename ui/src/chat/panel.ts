@@ -47,8 +47,9 @@ import {
 
 // A curated model list for the selector. The persisted model is merged in so
 // the current selection is always present even if it is not one of these.
+const DEFAULT_MODEL = "claude-opus-4-6";
 const MODEL_OPTIONS: readonly string[] = [
-  "claude-opus-4-6",
+  DEFAULT_MODEL,
   "claude-sonnet-4-5",
   "claude-haiku-4-5",
 ];
@@ -148,7 +149,7 @@ class ChatPanel implements IContentRenderer {
     this.modelSelect = document.createElement("select");
     this.modelSelect.className = "vibbi-chat-model";
     this.modelSelect.title = "Model";
-    this.setModelOptions(MODEL_OPTIONS[0]);
+    this.setModelOptions(DEFAULT_MODEL);
 
     const spacer = document.createElement("span");
     spacer.className = "vibbi-chat-controls-spacer";

@@ -52,7 +52,8 @@ describe("normalizeResults", () => {
     expect(results.totalMatches).toBe(1);
     expect(results.truncated).toBe(false);
     expect(results.files).toHaveLength(1);
-    const match = results.files[0].matches[0];
+    // The assertions above prove files has one entry with one match.
+    const match = results.files[0]!.matches[0];
     expect(match).toEqual({
       line: 2,
       column: 7,
