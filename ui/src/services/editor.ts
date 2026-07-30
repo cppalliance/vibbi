@@ -4,9 +4,8 @@
 // built by the panel renderer (see shell/panels.ts). This service owns the
 // model-to-panel mapping and keeps the model's active/close state in step with
 // Dockview's own tab events, so there is one source of truth for what is open.
-//
-// Documents are in-memory only this milestone (no filesystem); the built-in
-// samples below give the editor real, highlightable content to open.
+// Documents are backed by a file (opened from disk via `openFile`) or an
+// untitled in-memory buffer; either way the model tracks them uniformly.
 import type { DockviewApi } from "dockview-core";
 import type { EditorView } from "@codemirror/view";
 
@@ -280,92 +279,6 @@ export function closeActiveEditor(): boolean {
   }
   api.removePanel(active);
   return true;
-}
-
-// A built-in sample buffer, opened as an untitled document for demonstration
-// until real files can be opened from disk in a later milestone.
-export interface SampleDocument {
-  readonly title: string;
-  readonly languageId: LanguageId;
-  readonly content: string;
-}
-
-// The sample buffers offered by the "Go to File" quick-open placeholder, keyed
-// by a stable id. Small on purpose - enough to show highlighting per language.
-export const SAMPLE_DOCUMENTS: Readonly<Record<string, SampleDocument>> = {
-  welcome: {
-    title: "welcome.md",
-    languageId: "markdown",
-    content: [
-      "# Welcome to vibbi",
-      "",
-      "This is an in-memory sample buffer. Real files open from disk in a",
-      "later milestone.",
-      "",
-      "- Syntax highlighting per language",
-      "- `Ctrl+F` for in-editor search",
-      "- Basic autocomplete (keywords + words in the document)",
-      "",
-      "Open more samples from **Go to File** (`Ctrl+P`).",
-      "",
-    ].join("\n"),
-  },
-  main_rs: {
-    title: "main.rs",
-    languageId: "rust",
-    content: [
-      "fn main() {",
-      '    let greeting = "hello from vibbi";',
-      "    for word in greeting.split_whitespace() {",
-      '        println!("{word}");',
-      "    }",
-      "}",
-      "",
-    ].join("\n"),
-  },
-  sample_ts: {
-    title: "sample.ts",
-    languageId: "typescript",
-    content: [
-      "interface Point {",
-      "  x: number;",
-      "  y: number;",
-      "}",
-      "",
-      "function distance(a: Point, b: Point): number {",
-      "  return Math.hypot(a.x - b.x, a.y - b.y);",
-      "}",
-      "",
-      "console.log(distance({ x: 0, y: 0 }, { x: 3, y: 4 }));",
-      "",
-    ].join("\n"),
-  },
-  config_json: {
-    title: "config.json",
-    languageId: "json",
-    content: [
-      "{",
-      '  "name": "vibbi",',
-      '  "version": "0.0.0",',
-      '  "features": ["editor", "docking", "browser"]',
-      "}",
-      "",
-    ].join("\n"),
-  },
-};
-
-// Opens a built-in sample by its key, or a new untitled buffer when the key is
-// unknown. Returns the opened document.
-export function openSample(key: string): EditorDocument {
-  const sample = SAMPLE_DOCUMENTS[key];
-  if (!sample) {
-    return openDocument();
-  }
-  return openDocument({
-    title: sample.title,
-    languageId: sample.languageId,
-    content: sample.content,
-  });
 }
 
 // Opens a fresh untitled document (the "New File" command).

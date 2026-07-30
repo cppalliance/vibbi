@@ -273,6 +273,29 @@ fn search_workspace(
     vibbi_fs::search::search_paths(&roots, &query, &options).map_err(|e| e.to_string())
 }
 
+/// Lists every file across the permitted workspace roots for quick-open.
+///
+/// The current root set is cloned and the lock released before the walk runs,
+/// so enumerating a large tree never blocks other filesystem commands. Each
+/// returned path sits inside a permitted root, with hidden and gitignored files
+/// skipped, and the total is capped to bound the walk.
+///
+/// # Errors
+/// Returns a message if the workspace state lock is poisoned.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri command handlers receive managed State by value"
+)]
+fn list_files(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    let roots = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.root_paths()
+    };
+    Ok(vibbi_fs::files::list_files(&roots, None))
+}
+
 /// Opens a folder picker and adds the chosen folder as a workspace root.
 ///
 /// A cancelled picker leaves the workspace unchanged. On success the new root's
@@ -348,6 +371,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             write_file,
             add_folder,
             search_workspace,
+            list_files,
             browser::browser_create,
             browser::browser_destroy,
             browser::browser_navigate,
@@ -488,7 +512,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 35] = [
+    const ALL_COMMANDS: [&str; 36] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -500,6 +524,7 @@ mod tests {
         "write_file",
         "add_folder",
         "search_workspace",
+        "list_files",
         "browser_create",
         "browser_destroy",
         "browser_navigate",

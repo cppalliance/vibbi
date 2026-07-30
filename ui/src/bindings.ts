@@ -116,6 +116,18 @@ export const commands = {
 	 */
 	searchWorkspace: (query: string, options: SearchOptions) => __TAURI_INVOKE<SearchResults>("search_workspace", { query, options }),
 	/**
+	 *  Lists every file across the permitted workspace roots for quick-open.
+	 * 
+	 *  The current root set is cloned and the lock released before the walk runs,
+	 *  so enumerating a large tree never blocks other filesystem commands. Each
+	 *  returned path sits inside a permitted root, with hidden and gitignored files
+	 *  skipped, and the total is capped to bound the walk.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the workspace state lock is poisoned.
+	 */
+	listFiles: () => __TAURI_INVOKE<string[]>("list_files"),
+	/**
 	 *  Creates the native browser webview for `panel_id` over `rect`, loading the
 	 *  resolved `url`, and registers its session.
 	 * 

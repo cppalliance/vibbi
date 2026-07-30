@@ -74,6 +74,19 @@ export async function readFile(path: string): Promise<string> {
   return commands.readFile(path);
 }
 
+// Lists every file across the workspace roots (hidden and gitignored files
+// skipped, bounded by a backend cap), as absolute path strings. Backs the
+// Ctrl+P quick-open switcher. Returns an empty list outside Tauri or when no
+// root is open, so callers can render an empty picker rather than error.
+export async function listFiles(): Promise<string[]> {
+  try {
+    return await commands.listFiles();
+  } catch (err) {
+    console.warn("list_files failed", err);
+    return [];
+  }
+}
+
 // Writes `contents` to `path`, validated against the roots.
 export async function writeFile(path: string, contents: string): Promise<void> {
   await commands.writeFile(path, contents);

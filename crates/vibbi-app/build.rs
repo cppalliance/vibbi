@@ -17,6 +17,7 @@ fn main() {
             "write_file",
             "add_folder",
             "search_workspace",
+            "list_files",
             "browser_create",
             "browser_destroy",
             "browser_navigate",

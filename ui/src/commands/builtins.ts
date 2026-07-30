@@ -10,13 +10,13 @@ import { newChatPanel } from "../services/chat";
 import { notifyInfo } from "../services/notifications";
 import { resetLayout } from "../services/dock";
 import {
-  SAMPLE_DOCUMENTS,
   closeActiveEditor,
   newUntitledDocument,
-  openSample,
+  openFile,
   saveActiveDocument,
 } from "../services/editor";
-import { addFolder } from "../services/fs";
+import { addFolder, listFiles, roots } from "../services/fs";
+import { fileQuickPickItem, filterFilesByPath } from "../services/quickOpenFiles";
 import {
   newTerminalPanel,
   openTerminalPanel,
@@ -48,19 +48,22 @@ export function openCommandPalette(): void {
   });
 }
 
-// Opens the Ctrl+P quick-open switcher. Until real files can be read from disk
-// (a later milestone), the list is the built-in sample buffers; accepting one
-// opens it as an editor tab.
-export function openQuickOpen(): void {
+// Opens the Ctrl+P "Go to File" switcher: a fuzzy-filtered quick pick over
+// every file in the workspace roots. Accepting a row opens that file (its
+// absolute path is the row id). Enumerating the files is async, so the picker
+// is shown once the list is in hand; with no open root the list is empty and
+// the picker prompts to open a folder.
+export async function openQuickOpen(): Promise<void> {
+  const files = await listFiles();
+  const currentRoots = roots();
   showQuickPick({
-    placeholder: "Go to file (built-in samples)",
-    items: Object.entries(SAMPLE_DOCUMENTS).map(([id, sample]) => ({
-      id,
-      label: sample.title,
-      description: "sample buffer",
-    })),
+    placeholder:
+      files.length > 0 ? "Go to file" : "No files - open a folder first",
+    items: files.map((path) => fileQuickPickItem(path, currentRoots)),
+    // Match on the whole workspace-relative path, like VS Code / Cursor Ctrl+P.
+    filter: filterFilesByPath,
     onAccept: (item) => {
-      openSample(item.id);
+      void openFile(item.id);
     },
   });
 }

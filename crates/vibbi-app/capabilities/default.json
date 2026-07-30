@@ -29,6 +29,7 @@
     "allow-write-file",
     "allow-add-folder",
     "allow-search-workspace",
+    "allow-list-files",
     "allow-browser-create",
     "allow-browser-destroy",
     "allow-browser-navigate",
