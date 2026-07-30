@@ -116,6 +116,17 @@ export async function setBrowserVisible(panelId: string, visible: boolean): Prom
   }
 }
 
+// Sets the page zoom factor of the `panelId` webview to `factor`, mirroring the
+// UI zoom so page content scales with the chrome. Page zoom is independent of
+// the webview rectangle, so this does not alter the panel bounds.
+export async function setBrowserZoom(panelId: string, factor: number): Promise<void> {
+  try {
+    await commands.browserSetZoom(panelId, factor);
+  } catch (err) {
+    console.warn("browser_set_zoom failed", err);
+  }
+}
+
 // Subscribes to navigation-state snapshots for `panelId`, invoking `onState`
 // for each. Returns a promise of the unlisten function; a no-op unlisten
 // outside Tauri.

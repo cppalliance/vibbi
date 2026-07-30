@@ -202,6 +202,19 @@ export const commands = {
 	 */
 	browserSetVisible: (panelId: string, visible: boolean) => __TAURI_INVOKE<null>("browser_set_visible", { panelId, visible }),
 	/**
+	 *  Sets the page zoom factor of the `panel_id` webview to `factor`.
+	 * 
+	 *  Mirrors the trusted UI's zoom onto the isolated child webview so page content
+	 *  scales with the surrounding chrome. `factor` scales page content only; it
+	 *  neither moves nor resizes the webview, so the panel bounds and the page zoom
+	 *  stay independent.
+	 * 
+	 *  # Errors
+	 *  Returns a message if there is no such panel, the state lock is poisoned, or
+	 *  the zoom dispatch fails.
+	 */
+	browserSetZoom: (panelId: string, factor: number | null) => __TAURI_INVOKE<null>("browser_set_zoom", { panelId, factor }),
+	/**
 	 *  Evaluates `js` in the `panel_id` webview and returns the resulting value.
 	 * 
 	 *  Runs a CDP `Runtime.evaluate`; the value is returned by value and any

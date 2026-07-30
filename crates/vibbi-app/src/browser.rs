@@ -512,6 +512,31 @@ pub(crate) fn browser_set_visible(
     }
 }
 
+/// Sets the page zoom factor of the `panel_id` webview to `factor`.
+///
+/// Mirrors the trusted UI's zoom onto the isolated child webview so page content
+/// scales with the surrounding chrome. `factor` scales page content only; it
+/// neither moves nor resizes the webview, so the panel bounds and the page zoom
+/// stay independent.
+///
+/// # Errors
+/// Returns a message if there is no such panel, the state lock is poisoned, or
+/// the zoom dispatch fails.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri command handlers receive managed State and the panel id by value"
+)]
+pub(crate) fn browser_set_zoom(
+    state: State<'_, BrowserManager>,
+    panel_id: String,
+    factor: f64,
+) -> Result<(), String> {
+    let webview = webview_for(&state, &panel_id)?;
+    webview.set_zoom(factor).map_err(|e| e.to_string())
+}
+
 /// Which way [`step_history`] moves the cursor.
 #[derive(Clone, Copy)]
 enum Direction {

@@ -38,6 +38,7 @@
     "allow-browser-stop",
     "allow-browser-set-bounds",
     "allow-browser-set-visible",
+    "allow-browser-set-zoom",
     "allow-browser-eval",
     "allow-browser-dom-snapshot",
     "allow-browser-click",

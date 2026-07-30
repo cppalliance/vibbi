@@ -27,6 +27,7 @@ import {
   onNavState,
   setBrowserBounds,
   setBrowserVisible,
+  setBrowserZoom,
   type PanelRect,
 } from "../services/browser";
 import { onZoomChange, zoom } from "../services/zoom";
@@ -151,6 +152,9 @@ class BrowserPanel implements IContentRenderer {
     });
 
     void createBrowser(this.panelId, url, this.currentRect());
+    // The child webview is not scaled by the main webview's zoom, so mirror the
+    // current UI zoom onto its page content right after creating it.
+    void setBrowserZoom(this.panelId, zoom());
 
     this.visible = params.api.isVisible;
     void setBrowserVisible(this.panelId, this.visible);
@@ -190,8 +194,10 @@ class BrowserPanel implements IContentRenderer {
     window.addEventListener("resize", onWindowResize);
 
     // A UI zoom change rescales the main webview but not this child webview, and
-    // it fires no resize or layout event, so realign explicitly when zoom moves.
-    const unsubscribeZoom = onZoomChange(() => {
+    // it fires no resize or layout event, so realign the bounds and mirror the
+    // new zoom onto the page content explicitly when zoom moves.
+    const unsubscribeZoom = onZoomChange((factor) => {
+      void setBrowserZoom(this.panelId, factor);
       if (this.visible) {
         this.syncBounds();
       }

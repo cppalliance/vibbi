@@ -26,6 +26,7 @@ fn main() {
             "browser_stop",
             "browser_set_bounds",
             "browser_set_visible",
+            "browser_set_zoom",
             "browser_eval",
             "browser_dom_snapshot",
             "browser_click",

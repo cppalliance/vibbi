@@ -357,6 +357,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             browser::browser_stop,
             browser::browser_set_bounds,
             browser::browser_set_visible,
+            browser::browser_set_zoom,
             browser::browser_eval,
             browser::browser_dom_snapshot,
             browser::browser_click,
@@ -486,7 +487,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 33] = [
+    const ALL_COMMANDS: [&str; 34] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -507,6 +508,7 @@ mod tests {
         "browser_stop",
         "browser_set_bounds",
         "browser_set_visible",
+        "browser_set_zoom",
         "browser_eval",
         "browser_dom_snapshot",
         "browser_click",
