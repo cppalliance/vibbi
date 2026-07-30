@@ -21,6 +21,9 @@ thiserror = "2"
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
 notify = "8"
+# Cross-platform pseudo-terminal host for the terminal panel. On Windows this
+# selects the ConPTY backend at runtime.
+portable-pty = "0.9"
 # ripgrep library crates for the global-search engine: a gitignore-aware
 # parallel walk (`ignore`), the searcher and its regex matcher (`grep`), and
 # `regex` for escaping a literal query into a pattern.

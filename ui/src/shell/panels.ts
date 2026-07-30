@@ -11,6 +11,7 @@ import type {
 import type { EditorView } from "@codemirror/view";
 
 import { createBrowserPanel } from "../browser/panel";
+import { createTerminalPanel } from "../terminal/panel";
 import { createEditorView } from "../editor/editorView";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
 import {
@@ -116,6 +117,9 @@ export function createComponent(options: { name: string }): IContentRenderer {
   if (options.name === "browser") {
     return createBrowserPanel();
   }
+  if (options.name === "terminal") {
+    return createTerminalPanel();
+  }
   return new PlaceholderPanel();
 }
 
@@ -148,9 +152,8 @@ export function buildDefaultLayout(api: DockviewApi): void {
   const editorPanelId = `editor:${welcome.id}`;
   const terminal = api.addPanel({
     id: "terminal",
-    component: "placeholder",
+    component: "terminal",
     title: "Terminal",
-    params: { label: "Terminal" },
     position: { referencePanel: editorPanelId, direction: "below" },
   });
   api.addPanel({

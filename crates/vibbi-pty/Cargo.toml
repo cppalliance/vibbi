@@ -8,7 +8,8 @@ publish = false
 description = "Terminal host via portable-pty for vibbi."
 
 [dependencies]
-vibbi-core.workspace = true
+portable-pty.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

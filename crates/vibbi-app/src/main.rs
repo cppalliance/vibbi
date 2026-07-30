@@ -10,6 +10,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod browser;
+mod terminal;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -23,6 +24,7 @@ use vibbi_fs::watcher::{ChangeEvent, RootWatcher};
 use vibbi_fs::workspace::{self, DirEntry, Workspace, WorkspaceRoot};
 
 use crate::browser::BrowserManager;
+use crate::terminal::TerminalManager;
 
 /// The Tauri event name carrying filesystem change events to the frontend.
 const FS_CHANGE_EVENT: &str = "workspace://fs-change";
@@ -292,6 +294,7 @@ fn run() -> tauri::Result<()> {
                 watchers: Mutex::new(watchers),
             });
             app.manage(BrowserManager::new());
+            app.manage(TerminalManager::new());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -317,7 +320,21 @@ fn run() -> tauri::Result<()> {
             browser::browser_dom_snapshot,
             browser::browser_click,
             browser::browser_type,
-            browser::browser_screenshot
+            browser::browser_screenshot,
+            terminal::terminal_create,
+            terminal::terminal_write,
+            terminal::terminal_resize,
+            terminal::terminal_close
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?
+        // Reap every live PTY on exit as a backstop against a leaked shell child
+        // or reader thread, then let the process wind down.
+        .run(|handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(manager) = handle.try_state::<TerminalManager>() {
+                    manager.shutdown_all();
+                }
+            }
+        });
+    Ok(())
 }

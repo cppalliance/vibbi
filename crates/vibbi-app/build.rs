@@ -29,6 +29,10 @@ fn main() {
             "browser_click",
             "browser_type",
             "browser_screenshot",
+            "terminal_create",
+            "terminal_write",
+            "terminal_resize",
+            "terminal_close",
         ]),
     ));
     if let Err(error) = result {

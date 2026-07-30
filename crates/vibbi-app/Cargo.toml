@@ -18,6 +18,7 @@ tauri-build.workspace = true
 [dependencies]
 vibbi-core.workspace = true
 vibbi-fs.workspace = true
+vibbi-pty.workspace = true
 vibbi-browser.workspace = true
 tauri.workspace = true
 tauri-plugin-dialog.workspace = true

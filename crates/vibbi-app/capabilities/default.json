@@ -28,6 +28,10 @@
     "allow-browser-dom-snapshot",
     "allow-browser-click",
     "allow-browser-type",
-    "allow-browser-screenshot"
+    "allow-browser-screenshot",
+    "allow-terminal-create",
+    "allow-terminal-write",
+    "allow-terminal-resize",
+    "allow-terminal-close"
   ]
 }

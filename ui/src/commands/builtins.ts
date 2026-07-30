@@ -12,6 +12,7 @@ import {
   saveActiveDocument,
 } from "../services/editor";
 import { addFolder } from "../services/fs";
+import { openTerminalPanel } from "../services/terminal";
 import { showQuickPick } from "../services/quickOpen";
 import { toggleSideBar } from "../services/workbench";
 import { CommandRegistry, type Command } from "./registry";
@@ -102,6 +103,16 @@ export function registerBuiltinCommands(): void {
         notifyInfo("Layout reset to defaults", {
           action: { label: "OK", run: () => {} },
         });
+      },
+    },
+    {
+      id: "terminal.new",
+      title: "New Terminal",
+      category: "Terminal",
+      run: () => {
+        if (openTerminalPanel() === null) {
+          notifyInfo("Cannot open a terminal right now");
+        }
       },
     },
     {

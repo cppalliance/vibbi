@@ -383,6 +383,23 @@ body,
   height: 100%;
 }
 
+/* Terminal panel: the xterm view fills the panel; a little padding keeps the
+   first column off the panel edge. The fit addon measures this box to pick the
+   grid size, so it must be sized (height: 100%) and clip overflow. */
+.vibbi-terminal-panel {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  background: #1b2b34;
+}
+
+.vibbi-terminal-panel .xterm,
+.vibbi-terminal-panel .terminal {
+  height: 100%;
+}
+
 /* Status bar */
 .vibbi-statusbar {
   display: flex;

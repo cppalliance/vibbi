@@ -1,8 +1,17 @@
 //! Terminal host for vibbi via `portable-pty`.
 //!
-//! Skeleton crate. The PTY spawn, resize, and byte-streaming surface lands in a
-//! later milestone; this establishes the crate boundary and its dependency on
-//! [`vibbi_core`].
+//! Spawns the user's shell in a pseudo-terminal, streams its output to a
+//! caller-supplied callback from a dedicated reader thread, and forwards input
+//! and resize requests. The threading is contained entirely within a
+//! [`PtySession`]: dropping the session terminates the child and joins the
+//! reader thread, so neither a process nor a thread outlives it.
+//!
+//! Start at [`PtySession`]; pick the shell with [`ShellConfig`].
 
-/// Placeholder module for the PTY session host.
-pub mod session {}
+mod error;
+mod session;
+mod shell;
+
+pub use crate::error::Error;
+pub use crate::session::PtySession;
+pub use crate::shell::{default_shell_program, ShellConfig};

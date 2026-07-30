@@ -309,6 +309,30 @@
           "markdownDescription": "Enables the search_workspace command without any pre-configured scope."
         },
         {
+          "description": "Enables the terminal_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-terminal-close",
+          "markdownDescription": "Enables the terminal_close command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the terminal_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-terminal-create",
+          "markdownDescription": "Enables the terminal_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the terminal_resize command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-terminal-resize",
+          "markdownDescription": "Enables the terminal_resize command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the terminal_write command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-terminal-write",
+          "markdownDescription": "Enables the terminal_write command without any pre-configured scope."
+        },
+        {
           "description": "Enables the write_file command without any pre-configured scope.",
           "type": "string",
           "const": "allow-write-file",
@@ -445,6 +469,30 @@
           "type": "string",
           "const": "deny-search-workspace",
           "markdownDescription": "Denies the search_workspace command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the terminal_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-terminal-close",
+          "markdownDescription": "Denies the terminal_close command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the terminal_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-terminal-create",
+          "markdownDescription": "Denies the terminal_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the terminal_resize command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-terminal-resize",
+          "markdownDescription": "Denies the terminal_resize command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the terminal_write command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-terminal-write",
+          "markdownDescription": "Denies the terminal_write command without any pre-configured scope."
         },
         {
           "description": "Denies the write_file command without any pre-configured scope.",
