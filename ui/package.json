@@ -27,6 +27,7 @@
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@lezer/highlight": "^1.2.3",
     "@replit/codemirror-indentation-markers": "^6.5.3",
+    "@replit/codemirror-minimap": "^0.5.2",
     "@shikijs/langs": "^4.3.1",
     "@tanstack/solid-virtual": "^3.13.36",
     "@tauri-apps/api": "^2.1.1",

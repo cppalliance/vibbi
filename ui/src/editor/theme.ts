@@ -167,6 +167,17 @@ const chrome = EditorView.theme(
     ".cm-ruler": {
       borderLeft: "1px solid var(--editor-ruler)",
     },
+    // Minimap (from `@replit/codemirror-minimap`): the canvas paints document
+    // text using the syntax colours above, so only the chrome is themed here.
+    // The draggable viewport overlay and the scroll-edge shadow resolve to the
+    // `--editor-minimap-*` tokens; `!important` overrides the package's own
+    // hard-coded greys without forking it.
+    ".cm-minimap-overlay-container .cm-minimap-overlay": {
+      background: "var(--editor-minimap-overlay) !important",
+    },
+    ".cm-minimap-box-shadow": {
+      boxShadow: "12px 0 20px 5px var(--editor-minimap-shadow) !important",
+    },
     ".cm-gutters": {
       backgroundColor: BG,
       color: GUTTER_FG,

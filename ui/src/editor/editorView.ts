@@ -46,6 +46,7 @@ import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 import { keywordCompletions } from "./completion";
 import type { EditorDocument } from "./documents";
 import { languageExtension } from "./languageSupport";
+import { minimap } from "./minimap";
 import { selectAllOccurrencesKeymap } from "./multiSelect";
 import { rainbowBrackets } from "./rainbowBrackets";
 import { rulers } from "./rulers";
@@ -90,6 +91,11 @@ function baseExtensions(): Extension[] {
     // Vertical column rulers, off by default (empty column list = VS Code
     // `editor.rulers: []`); wired so a column set is the only change needed.
     rulers(),
+    // Right-docked minimap (VS Code `editor.minimap.enabled`, on by default).
+    // Colours (viewport overlay, scroll shadow) come from `--editor-minimap-*`
+    // tokens via `theme.ts`; the extension is defensive so this pre-1.0 dep
+    // cannot take down the base editor.
+    minimap(),
     highlightSelectionMatches(),
     search({ top: true }),
     selectAllOccurrencesKeymap(),

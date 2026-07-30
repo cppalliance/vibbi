@@ -164,6 +164,16 @@
   --editor-trailing-whitespace: rgba(var(--base), 0.15);
   --editor-ruler: #5a5a5a;
 
+  /* --- Editor minimap (VS Code `editor.minimap`, on by default) -----------
+     The @replit/codemirror-minimap package paints document text using the
+     theme's syntax colours (already token-driven), so only its chrome needs
+     tokens: the draggable viewport overlay fill and the scroll-edge shadow.
+     Kept subtle and base-tinted so the minimap reads as part of the Anysphere
+     chrome; `theme.ts` maps `.cm-minimap-overlay` / `.cm-minimap-box-shadow`
+     onto these. */
+  --editor-minimap-overlay: rgba(var(--base), 0.14);
+  --editor-minimap-shadow: rgba(0, 0, 0, 0.5);
+
   --scrollbar: rgba(103, 103, 103, 0.31);
   --scrollbar-hover: rgba(103, 103, 103, 1);
   --scrollbar-active: rgba(103, 103, 103, 1);
@@ -259,6 +269,10 @@
   --editor-indent-guide-active: rgba(var(--base), 0.28);
   --editor-trailing-whitespace: rgba(var(--base), 0.12);
   --editor-ruler: #d3d3d3;
+
+  /* Minimap overlay/shadow tuned for the light surface. */
+  --editor-minimap-overlay: rgba(var(--base), 0.12);
+  --editor-minimap-shadow: rgba(0, 0, 0, 0.2);
 
   --scrollbar: rgba(var(--base), 0.16);
   --scrollbar-hover: rgba(var(--base), 0.28);
