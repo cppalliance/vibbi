@@ -9,7 +9,9 @@ import {
   autocompletion,
   closeBrackets,
   closeBracketsKeymap,
+  completeFromList,
   completionKeymap,
+  type CompletionSource,
 } from "@codemirror/autocomplete";
 import {
   defaultKeymap,
@@ -50,6 +52,7 @@ import { minimap } from "./minimap";
 import { selectAllOccurrencesKeymap } from "./multiSelect";
 import { rainbowBrackets } from "./rainbowBrackets";
 import { rulers } from "./rulers";
+import { languageSnippets } from "./snippets";
 import { darkTheme } from "./theme";
 
 // Options for creating a view. `onChange` is called with the new full text
@@ -128,9 +131,17 @@ export function createEditorView(
     extensions.push(language);
   }
 
-  extensions.push(
-    autocompletion({ override: [keywordCompletions(doc.languageId)] }),
-  );
+  // Autocomplete draws from two sources: the language keyword/word completions
+  // and the language's code snippets (empty for languages without a set). Both
+  // are merged and filtered by CodeMirror against the token under the cursor.
+  const snippets = languageSnippets(doc.languageId);
+  const completionSources: CompletionSource[] = [
+    keywordCompletions(doc.languageId),
+  ];
+  if (snippets.length > 0) {
+    completionSources.push(completeFromList(snippets));
+  }
+  extensions.push(autocompletion({ override: completionSources }));
 
   const { onChange } = options;
   if (onChange) {
