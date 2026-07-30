@@ -1,25 +1,119 @@
-// The editor's dark theme, built to match the shell chrome (see shell.css) so
+// The editor's dark theme, built to match the shell chrome (see tokens.css) so
 // the CodeMirror surface reads as part of the same window rather than a bolted
-// on control. Two pieces: an `EditorView.theme` for the chrome (background,
-// gutters, selection, cursor) keyed off the same palette values the shell uses,
-// and a `HighlightStyle` mapping lezer highlight tags to colours for syntax.
+// on control. Three pieces: a pure `anysphereSyntax` colour map (Cursor's Dark
+// Anysphere palette, importable and DOM-free so it can be unit-tested), a
+// `highlightSpec` wiring lezer highlight tags onto those colours, and an
+// `EditorView.theme` for the chrome (background, gutters, selection, cursor).
 // Exported as a single extension array so a view just spreads it in.
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import {
+  HighlightStyle,
+  syntaxHighlighting,
+  type TagStyle,
+} from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
-import { tags as t } from "@lezer/highlight";
+import { Tag, tags as t } from "@lezer/highlight";
 
-// Palette mirrored from shell.css so the editor and the frame share one look.
-// Duplicated as constants (not read from CSS variables) because CodeMirror's
-// theme wants concrete colour strings at construction time.
-const BG = "#1e1e1e";
-const FG = "#cccccc";
-const CARET = "#aeafad";
-const SELECTION = "#264f78";
-const GUTTER_FG = "#858585";
-const ACTIVE_LINE = "#2a2a2a";
-const PANEL_BG = "#252526";
-const BORDER = "#454545";
-const MATCH_BG = "#515c6a";
+// Chrome palette, from the Anysphere spec in tokens.css. Duplicated as concrete
+// strings (not read from CSS variables) because CodeMirror's theme wants colour
+// values at construction time; kept in step with `--bg-content` / `--base`.
+const BG = "#181818"; // --bg-content
+const FG = "#E4E4E4"; // near-white base (#E4E4E4)
+const CARET = "#E4E4E4";
+const SELECTION = "rgba(228, 228, 228, 0.12)"; // --selection-bg
+const GUTTER_FG = "rgba(228, 228, 228, 0.37)"; // dim, like --text-placeholder
+const ACTIVE_LINE = "rgba(228, 228, 228, 0.04)"; // --surface-wash
+const ACTIVE_LINE_GUTTER = "rgba(228, 228, 228, 0.07)"; // --hover-bg
+const PANEL_BG = "#141414"; // --bg-chrome
+const BORDER = "rgba(228, 228, 228, 0.07)"; // --border-subtle
+const INPUT_BG = "rgba(228, 228, 228, 0.04)";
+const MATCH_BG = "rgba(129, 161, 193, 0.24)"; // accent-tinted search hit
+const ACCENT = "#81A1C1"; // --accent
+const ON_ACCENT = "#191C22"; // --on-accent
+
+// The Anysphere syntax palette. Pure data, no CodeMirror/DOM dependency, so a
+// unit test can assert the mapping without a browser. Values are the plan's
+// "Cursor Dark Anysphere" syntax colours.
+export const anysphereSyntax = {
+  comment: "#6D6D6D",
+  keyword: "#AAA0FA", // keywords, constants, atoms
+  string: "#A8CC7C",
+  number: "#F8C762", // numbers and storage
+  function: "#EBC88D",
+  type: "#82D2CE",
+  variable: "#EFB080", // params and variable definitions
+  property: "#D6D6DD",
+  punctuation: "#D6D6DD",
+  heading: "#EBC88D",
+  link: "#82D2CE",
+  invalid: "#E34671",
+} as const;
+
+// The highlight spec: lezer tags mapped onto the Anysphere palette. Exported so
+// a test can verify the tag -> colour wiring; also fed to `HighlightStyle`.
+export const highlightSpec: readonly TagStyle[] = [
+  {
+    tag: [t.comment, t.lineComment, t.blockComment],
+    color: anysphereSyntax.comment,
+    fontStyle: "italic",
+  },
+  {
+    tag: [
+      t.keyword,
+      t.moduleKeyword,
+      t.controlKeyword,
+      t.operatorKeyword,
+      t.definitionKeyword,
+      t.modifier,
+      t.atom,
+      t.self,
+      t.constant(t.variableName),
+    ],
+    color: anysphereSyntax.keyword,
+  },
+  { tag: [t.string, t.special(t.string)], color: anysphereSyntax.string },
+  { tag: [t.number, t.bool, t.null], color: anysphereSyntax.number },
+  {
+    tag: [t.function(t.variableName), t.function(t.propertyName)],
+    color: anysphereSyntax.function,
+  },
+  {
+    tag: [t.typeName, t.className, t.namespace],
+    color: anysphereSyntax.type,
+  },
+  {
+    tag: [t.definition(t.variableName), t.variableName],
+    color: anysphereSyntax.variable,
+  },
+  {
+    tag: [t.propertyName, t.attributeName],
+    color: anysphereSyntax.property,
+  },
+  {
+    tag: [t.operator, t.punctuation, t.bracket, t.separator, t.derefOperator],
+    color: anysphereSyntax.punctuation,
+  },
+  { tag: [t.tagName], color: anysphereSyntax.type },
+  { tag: [t.heading], color: anysphereSyntax.heading, fontWeight: "bold" },
+  {
+    tag: [t.link, t.url],
+    color: anysphereSyntax.link,
+    textDecoration: "underline",
+  },
+  { tag: [t.invalid], color: anysphereSyntax.invalid },
+];
+
+// Resolves the colour a given lezer tag maps to in `highlightSpec`, or
+// undefined when the tag is not styled. Pure lookup for tests and reuse; tags
+// not listed inherit the editor foreground at render time.
+export function colorForTag(tag: Tag): string | undefined {
+  for (const style of highlightSpec) {
+    const styled = Array.isArray(style.tag) ? style.tag : [style.tag];
+    if (styled.includes(tag)) {
+      return style.color;
+    }
+  }
+  return undefined;
+}
 
 const chrome = EditorView.theme(
   {
@@ -51,7 +145,7 @@ const chrome = EditorView.theme(
       border: "none",
     },
     ".cm-activeLineGutter": {
-      backgroundColor: ACTIVE_LINE,
+      backgroundColor: ACTIVE_LINE_GUTTER,
       color: FG,
     },
     ".cm-searchMatch": {
@@ -72,15 +166,15 @@ const chrome = EditorView.theme(
       borderTop: `1px solid ${BORDER}`,
     },
     ".cm-textfield": {
-      backgroundColor: "#3c3c3c",
+      backgroundColor: INPUT_BG,
       border: `1px solid ${BORDER}`,
       color: FG,
     },
     ".cm-button": {
-      backgroundColor: "#0e639c",
+      backgroundColor: ACCENT,
       border: "none",
-      color: "#ffffff",
-      borderRadius: "3px",
+      color: ON_ACCENT,
+      borderRadius: "6px",
     },
     ".cm-tooltip": {
       backgroundColor: PANEL_BG,
@@ -95,23 +189,7 @@ const chrome = EditorView.theme(
   { dark: true },
 );
 
-// Syntax colours. A compact, VS Code-flavoured palette; tags not listed inherit
-// the default foreground.
-const highlight = HighlightStyle.define([
-  { tag: [t.comment, t.lineComment, t.blockComment], color: "#6a9955", fontStyle: "italic" },
-  { tag: [t.keyword, t.moduleKeyword, t.controlKeyword], color: "#569cd6" },
-  { tag: [t.string, t.special(t.string)], color: "#ce9178" },
-  { tag: [t.number, t.bool, t.null], color: "#b5cea8" },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "#dcdcaa" },
-  { tag: [t.typeName, t.className, t.namespace], color: "#4ec9b0" },
-  { tag: [t.propertyName, t.attributeName], color: "#9cdcfe" },
-  { tag: [t.variableName], color: "#9cdcfe" },
-  { tag: [t.operator, t.punctuation, t.bracket], color: "#d4d4d4" },
-  { tag: [t.tagName], color: "#569cd6" },
-  { tag: [t.heading], color: "#569cd6", fontWeight: "bold" },
-  { tag: [t.link, t.url], color: "#4ec9b0", textDecoration: "underline" },
-  { tag: [t.invalid], color: "#f14c4c" },
-]);
+const highlight = HighlightStyle.define([...highlightSpec]);
 
 // The complete dark-theme extension: chrome plus syntax highlighting. Spread
 // into a view's extension list.

@@ -62,8 +62,33 @@ class TerminalPanel implements IContentRenderer {
       cursorBlink: true,
       fontFamily: "ui-monospace, Consolas, 'Cascadia Mono', monospace",
       fontSize: 13,
-      // A dark theme matching the Dockview abyss theme the shell uses.
-      theme: { background: "#1b2b34", foreground: "#d8dee9" },
+      // Cursor Dark Anysphere palette, kept in step with tokens.css. Literal
+      // values because xterm's theme takes concrete colours, not CSS vars:
+      // background `--bg-content` #181818, near-white base #E4E4E4, and an ANSI
+      // palette drawn from the same accent/syntax colours the editor uses.
+      theme: {
+        background: "#181818",
+        foreground: "#E4E4E4",
+        cursor: "#E4E4E4",
+        cursorAccent: "#181818",
+        selectionBackground: "rgba(228, 228, 228, 0.18)",
+        black: "#181818",
+        red: "#E34671",
+        green: "#A8CC7C",
+        yellow: "#F8C762",
+        blue: "#81A1C1",
+        magenta: "#AAA0FA",
+        cyan: "#82D2CE",
+        white: "#D6D6DD",
+        brightBlack: "#6D6D6D",
+        brightRed: "#E9628A",
+        brightGreen: "#B8D98C",
+        brightYellow: "#FBD37A",
+        brightBlue: "#87A6C4",
+        brightMagenta: "#BBB2FC",
+        brightCyan: "#92E0DC",
+        brightWhite: "#FFFFFF",
+      },
     });
     this.fitAddon = new FitAddon();
     this.term.loadAddon(this.fitAddon);
