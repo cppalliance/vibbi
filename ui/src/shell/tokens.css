@@ -3,118 +3,239 @@
    properties rather than hard-coding a value, so the whole look changes from
    one place and a second theme is only a block of overrides.
 
-   The default `:root` set is the dark theme. The light theme lives under the
-   `[data-theme="light"]` selector below and overrides only the color tokens;
-   the theme service toggles the `data-theme` attribute on <html>. Non-color
-   tokens (spacing, radius, type, elevation) are theme-independent. */
+   The palette is Cursor's "Dark Anysphere" look: the chrome (#141414) sits
+   darker than the editor content (#181818); a single near-white base
+   (#E4E4E4, exposed as `--base` for rgba layering) drives every text, border,
+   hover, and selection value at a low alpha; the accent is the desaturated
+   Nord blue #81A1C1; radii are soft (6-12px) and there are effectively no
+   shadows in chrome.
+
+   Two naming layers coexist so no component breaks and later slices have what
+   they need:
+     - The canonical `--vibbi-*` tokens that existing components already
+       reference. Their VALUES are remapped onto the Anysphere palette here.
+     - The Anysphere spec tokens (`--bg-content`, `--base`, `--accent`,
+       `--radius-*`, `--space-*`, chrome dims, font stacks) added alongside so
+       future slices (chrome CSS, chat panel) can consume them directly.
+
+   The default `:root` set is the Anysphere dark theme (also selectable
+   explicitly via `[data-theme="dark"]`). The light theme lives under
+   `[data-theme="light"]` and overrides only the color tokens; the theme
+   service toggles the `data-theme` attribute on <html>. Non-color tokens
+   (spacing, radius, type, elevation) are theme-independent. */
 
 :root {
-  /* Typography */
-  --vibbi-font-sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  /* --- Anysphere base ------------------------------------------------------
+     One near-white channel triple (#E4E4E4) layered at low alpha for text,
+     borders, hovers, and selection. */
+  --base: 228, 228, 228;
+
+  /* --- Font stacks --------------------------------------------------------- */
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, "Ubuntu", "Droid Sans", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace;
+  --font-icon: "codicon";
+
+  /* Typography (canonical `--vibbi-*` names mapped onto the Anysphere stack).
+     `--vibbi-font-mono` and `--vibbi-font-size-editor` are new, for later
+     slices (editor / chat). */
+  --vibbi-font-sans: var(--font-ui);
+  --vibbi-font-mono: var(--font-mono);
   --vibbi-font-size: 13px;
+  --vibbi-font-size-editor: 14px;
   --vibbi-font-size-sm: 12px;
   --vibbi-font-size-xs: 11px;
   --vibbi-font-size-2xs: 10px;
   --vibbi-line: 1.4;
+  --vibbi-line-editor: 1.5;
 
-  /* Spacing scale */
+  /* Anysphere-named type tokens (added for later slices). */
+  --font-size-ui: 13px;
+  --font-size-editor: 14px;
+  --font-size-small: 12px;
+  --font-size-caption: 11px;
+  --line-height-ui: 1.4;
+  --line-height-editor: 1.5;
+
+  /* --- Spacing ------------------------------------------------------------
+     Existing `--vibbi-space-*` values are kept (components depend on them);
+     the full Anysphere scale is added under `--space-*` for later slices. */
   --vibbi-space-1: 4px;
   --vibbi-space-2: 6px;
   --vibbi-space-3: 8px;
   --vibbi-space-4: 12px;
   --vibbi-space-5: 16px;
 
-  /* Radius scale */
-  --vibbi-radius-sm: 2px;
-  --vibbi-radius: 3px;
-  --vibbi-radius-md: 4px;
-  --vibbi-radius-lg: 6px;
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 10px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 20px;
+  --space-8: 24px;
 
-  /* Chrome geometry */
+  /* --- Radius -------------------------------------------------------------
+     Remapped to the soft Anysphere radii (6-12px). The plan's named scale is
+     aliased for later slices. */
+  --vibbi-radius-sm: 6px;
+  --vibbi-radius: 8px;
+  --vibbi-radius-md: 10px;
+  --vibbi-radius-lg: 12px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  /* --- Chrome geometry ---------------------------------------------------- */
   --vibbi-menubar-h: 30px;
   --vibbi-statusbar-h: 22px;
   --vibbi-activitybar-w: 48px;
-  --vibbi-sidebar-w: 240px;
+  --vibbi-sidebar-w: 260px;
 
-  /* Elevation and scrims */
+  --activitybar-width: 48px;
+  --sidebar-width: 260px;
+  --tab-height: 35px;
+  --statusbar-height: 22px;
+  --border-width: 1px;
+
+  /* --- Elevation and scrims ----------------------------------------------
+     Anysphere chrome is effectively shadowless; overlays keep a faint scrim
+     for separation. */
   --vibbi-backdrop: rgba(0, 0, 0, 0.35);
   --vibbi-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
   --vibbi-shadow-menu: 0 4px 14px rgba(0, 0, 0, 0.5);
   --vibbi-shadow-toast: 0 4px 12px rgba(0, 0, 0, 0.4);
 
-  /* Surfaces */
-  --vibbi-bg: #1e1e1e;
-  --vibbi-surface: #252526;
-  --vibbi-surface-raised: #333333;
-  --vibbi-overlay: #252526;
-  --vibbi-input-bg: #3c3c3c;
-  --vibbi-hover: #2a2d2e;
-  --vibbi-selected: #04395e;
-  --vibbi-terminal-bg: #1b2b34;
+  /* --- Anysphere color spec (added, consumed directly by later slices) ---- */
+  --bg-content: #181818;
+  --bg-chrome: #141414;
+  --bg-dropdown: #181818;
+
+  --text-primary: rgba(var(--base), 0.92);
+  --text-secondary: rgba(var(--base), 0.55);
+  --text-placeholder: rgba(var(--base), 0.37);
+
+  --surface-wash: rgba(var(--base), 0.04);
+  --border-subtle: rgba(var(--base), 0.07);
+  --hover-bg: rgba(var(--base), 0.07);
+  --selection-bg: rgba(var(--base), 0.12);
+  --focus-ring: rgba(var(--base), 0.15);
+
+  --accent: #81a1c1;
+  --accent-hover: #87a6c4;
+  --on-accent: #191c22;
+  --accent-cyan: #88c0d0;
+  --success: #3fa266;
+  --warning: #f1b467;
+  --error: #e34671;
+
+  --scrollbar: rgba(var(--base), 0.10);
+  --scrollbar-hover: rgba(var(--base), 0.18);
+  --scrollbar-active: rgba(var(--base), 0.28);
+
+  /* --- Canonical surfaces (`--vibbi-*` mapped onto the Anysphere palette) -- */
+  --vibbi-bg: var(--bg-content);
+  --vibbi-surface: var(--bg-chrome);
+  --vibbi-surface-raised: #1f1f1f;
+  --vibbi-overlay: var(--bg-dropdown);
+  --vibbi-input-bg: var(--surface-wash);
+  --vibbi-hover: var(--hover-bg);
+  --vibbi-selected: var(--selection-bg);
+  --vibbi-terminal-bg: var(--bg-content);
 
   /* Lines */
-  --vibbi-border: #2b2b2b;
-  --vibbi-border-strong: #454545;
+  --vibbi-border: var(--border-subtle);
+  --vibbi-border-strong: var(--focus-ring);
 
   /* Text */
-  --vibbi-fg: #cccccc;
-  --vibbi-fg-dim: #8c8c8c;
-  --vibbi-fg-strong: #ffffff;
-  --vibbi-on-accent: #ffffff;
+  --vibbi-fg: var(--text-primary);
+  --vibbi-fg-dim: var(--text-secondary);
+  --vibbi-fg-strong: #e4e4e4;
+  --vibbi-on-accent: var(--on-accent);
 
   /* Accents and status */
-  --vibbi-accent: #0e639c;
-  --vibbi-accent-hover: #1177bb;
-  --vibbi-focus: #007acc;
-  --vibbi-statusbar: #007acc;
-  --vibbi-statusbar-fg: #ffffff;
-  --vibbi-info: #007acc;
-  --vibbi-warning: #cca700;
-  --vibbi-error: #f14c4c;
-  --vibbi-search-hit: #613214;
+  --vibbi-accent: var(--accent);
+  --vibbi-accent-hover: var(--accent-hover);
+  --vibbi-focus: var(--accent);
+  --vibbi-statusbar: var(--bg-chrome);
+  --vibbi-statusbar-fg: var(--text-secondary);
+  --vibbi-info: var(--accent);
+  --vibbi-warning: var(--warning);
+  --vibbi-error: var(--error);
+  --vibbi-search-hit: rgba(129, 161, 193, 0.24);
 }
 
-/* Light theme: overrides only the color tokens. Kept intentionally small - a
-   readable, low-chrome light scheme in the same VS Code lineage. */
+/* Explicit dark selector: identical to the default `:root` set above so the
+   theme service can set `data-theme="dark"` and still land on Anysphere. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Light theme: overrides only the color tokens. A readable, low-chrome light
+   scheme; the Nord accent is darkened so it reads on white. */
 :root[data-theme="light"] {
+  --base: 24, 24, 24;
+
+  --bg-content: #ffffff;
+  --bg-chrome: #f3f3f3;
+  --bg-dropdown: #ffffff;
+
+  --text-primary: rgba(var(--base), 0.92);
+  --text-secondary: rgba(var(--base), 0.60);
+  --text-placeholder: rgba(var(--base), 0.40);
+
+  --surface-wash: rgba(var(--base), 0.04);
+  --border-subtle: rgba(var(--base), 0.10);
+  --hover-bg: rgba(var(--base), 0.06);
+  --selection-bg: rgba(129, 161, 193, 0.22);
+  --focus-ring: rgba(var(--base), 0.18);
+
+  --accent: #4c7899;
+  --accent-hover: #5983a3;
+  --on-accent: #ffffff;
+
+  --scrollbar: rgba(var(--base), 0.16);
+  --scrollbar-hover: rgba(var(--base), 0.28);
+  --scrollbar-active: rgba(var(--base), 0.40);
+
   --vibbi-backdrop: rgba(0, 0, 0, 0.2);
   --vibbi-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.18);
   --vibbi-shadow-menu: 0 4px 14px rgba(0, 0, 0, 0.18);
   --vibbi-shadow-toast: 0 4px 12px rgba(0, 0, 0, 0.16);
 
-  --vibbi-bg: #ffffff;
-  --vibbi-surface: #f3f3f3;
+  --vibbi-bg: var(--bg-content);
+  --vibbi-surface: var(--bg-chrome);
   --vibbi-surface-raised: #e8e8e8;
-  --vibbi-overlay: #ffffff;
+  --vibbi-overlay: var(--bg-dropdown);
   --vibbi-input-bg: #ffffff;
-  --vibbi-hover: #e8e8e8;
-  --vibbi-selected: #cfe3fb;
+  --vibbi-hover: var(--hover-bg);
+  --vibbi-selected: var(--selection-bg);
   --vibbi-terminal-bg: #f7f9fb;
 
-  --vibbi-border: #e0e0e0;
-  --vibbi-border-strong: #c8c8c8;
+  --vibbi-border: var(--border-subtle);
+  --vibbi-border-strong: rgba(var(--base), 0.24);
 
-  --vibbi-fg: #1f1f1f;
-  --vibbi-fg-dim: #6a6a6a;
+  --vibbi-fg: var(--text-primary);
+  --vibbi-fg-dim: var(--text-secondary);
   --vibbi-fg-strong: #000000;
-  --vibbi-on-accent: #ffffff;
+  --vibbi-on-accent: var(--on-accent);
 
-  --vibbi-accent: #0067c0;
-  --vibbi-accent-hover: #0078d4;
-  --vibbi-focus: #0067c0;
-  --vibbi-statusbar: #0067c0;
-  --vibbi-statusbar-fg: #ffffff;
-  --vibbi-info: #0067c0;
+  --vibbi-accent: var(--accent);
+  --vibbi-accent-hover: var(--accent-hover);
+  --vibbi-focus: var(--accent);
+  --vibbi-statusbar: var(--bg-chrome);
+  --vibbi-statusbar-fg: var(--text-secondary);
+  --vibbi-info: var(--accent);
   --vibbi-warning: #9a7400;
   --vibbi-error: #c4321f;
-  --vibbi-search-hit: #ffe08a;
+  --vibbi-search-hit: rgba(129, 161, 193, 0.30);
+
+  color-scheme: light;
 }
 
 /* Keep the native form-control and scrollbar palette in step with the theme. */
 :root {
   color-scheme: dark;
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
 }
