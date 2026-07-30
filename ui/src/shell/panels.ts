@@ -11,6 +11,7 @@ import type {
 import type { EditorView } from "@codemirror/view";
 
 import { createBrowserPanel } from "../browser/panel";
+import { createChatPanel } from "../chat/panel";
 import { createTerminalPanel } from "../terminal/panel";
 import { createEditorView } from "../editor/editorView";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
@@ -119,6 +120,9 @@ export function createComponent(options: { name: string }): IContentRenderer {
   }
   if (options.name === "terminal") {
     return createTerminalPanel();
+  }
+  if (options.name === "chat") {
+    return createChatPanel();
   }
   return new PlaceholderPanel();
 }

@@ -20,6 +20,7 @@ import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import Explorer from "../explorer/Explorer";
 import Search from "../search/Search";
+import { openChatPanel } from "../services/chat";
 import { openContextMenu } from "../services/contextMenu";
 import { newUntitledDocument, saveActiveDocument } from "../services/editor";
 import { addFolder } from "../services/fs";
@@ -142,6 +143,15 @@ export default function Shell() {
               </button>
             )}
           </For>
+          <button
+            type="button"
+            class="vibbi-activitybar-btn"
+            title="Chat"
+            aria-label="Chat"
+            onClick={() => openChatPanel()}
+          >
+            <i class="codicon codicon-comment-discussion" aria-hidden="true" />
+          </button>
         </nav>
 
         <Show when={sideBarOpen()}>
