@@ -8,9 +8,14 @@
 // reducer in `conversation.ts`; the DOM is reconciled from it. Streaming works
 // by subscribing to `chat://delta` (filtered by conversation) and folding each
 // event into the state, then updating the affected bubble - the in-flight
-// assistant turn renders as plain (escaped) text while streaming and switches to
-// sanitized Markdown once it finalizes. The listener disposes race-safely with
-// the same disposed-before-resolve guard the Explorer and other panels use.
+// assistant turn renders LIVE incremental Markdown through streaming-markdown
+// (smd), which builds nodes append-only so partial `**bold`, open ```fences, and
+// half-typed [links] buffer instead of flashing broken markup (see
+// `streaming.ts`). On finalize the smd-built bubble is checked with a DOMPurify
+// detector; a breach falls back to the trusted atomic render, and a turn that
+// never streamed live also uses that atomic path. The listener and per-turn smd
+// parsers dispose race-safely with the same disposed-before-resolve guard the
+// Explorer and other panels use.
 import type {
   GroupPanelPartInitParameters,
   IContentRenderer,
@@ -28,6 +33,7 @@ import {
   type Message,
 } from "./conversation";
 import { installCodeCopy, renderMarkdownHighlighted } from "./markdown";
+import { createStreamController, detectSanitizerBreach, type StreamController } from "./streaming";
 import {
   DEFAULT_CONVERSATION_ID,
   cancelChat,
@@ -59,9 +65,14 @@ class ChatPanel implements IContentRenderer {
   // The live bubble element per message id, so a streaming turn is updated in
   // place rather than rebuilding the whole transcript on every delta.
   private readonly bubbles = new Map<string, HTMLElement>();
-  // The status a bubble was last rendered at, so Markdown is rendered once, on
+  // The status a bubble was last rendered at, so the finalize step runs once, on
   // the transition to `complete`, not re-parsed on every intermediate delta.
   private readonly renderedStatus = new Map<string, Message["status"]>();
+
+  // The live smd controller per streaming assistant turn, plus how much of the
+  // turn's cumulative content it has already been fed. The panel's single state
+  // sink hands it only the new suffix each delta, so smd sees the true chunks.
+  private readonly streams = new Map<string, { controller: StreamController; fed: number }>();
 
   private unlisten: UnlistenFn | null = null;
   private disposed = false;
@@ -167,6 +178,12 @@ class ChatPanel implements IContentRenderer {
       this.unlisten();
       this.unlisten = null;
     }
+    // Dispose every live smd parser so a pending fence-close upgrade cannot
+    // mutate a detached bubble after teardown.
+    for (const stream of this.streams.values()) {
+      stream.controller.dispose();
+    }
+    this.streams.clear();
   }
 
   // Sends the composer's text: append the user turn + an empty in-flight
@@ -232,8 +249,9 @@ class ChatPanel implements IContentRenderer {
     return bubble;
   }
 
-  // Updates one bubble to reflect its message. Rendering is idempotent per
-  // status: Markdown is produced only on the streaming->complete transition.
+  // Updates one bubble to reflect its message. User turns are static text; an
+  // assistant turn streams live through smd (fed the new content suffix each
+  // delta) and finalizes once, on the streaming->complete transition.
   private updateBubble(bubble: HTMLElement, message: Message): void {
     const body = bubble.firstElementChild as HTMLElement;
     const last = this.renderedStatus.get(message.id);
@@ -245,41 +263,99 @@ class ChatPanel implements IContentRenderer {
     }
 
     if (message.status === "error") {
-      bubble.classList.add("vibbi-chat-msg-error");
-      // Preserve any partial text, then show the error line beneath it.
-      body.textContent = message.content;
-      const notice = document.createElement("div");
-      notice.className = "vibbi-chat-error";
-      notice.textContent = message.error ?? "The chat request failed.";
-      body.append(notice);
-      this.renderedStatus.set(message.id, message.status);
+      // Handle the failure once. Abandon the live parser: the partial text smd
+      // already built stays in the bubble, with the error line appended beneath.
+      if (last !== "error") {
+        this.disposeStream(message.id);
+        bubble.classList.add("vibbi-chat-msg-error");
+        const notice = document.createElement("div");
+        notice.className = "vibbi-chat-error";
+        notice.textContent = message.error ?? "The chat request failed.";
+        body.append(notice);
+        this.renderedStatus.set(message.id, message.status);
+      }
       return;
     }
 
     if (message.status === "streaming") {
-      // Plain, escaped text while streaming: safe, cheap, and never renders
-      // half-formed Markdown. `textContent` cannot inject markup.
-      body.textContent = message.content === "" ? "..." : message.content;
+      this.streamInto(body, message);
       this.renderedStatus.set(message.id, message.status);
       return;
     }
 
-    // Complete: render sanitized Markdown once (on transition or first paint).
-    // Mark it rendered up front so intervening reconciles do not re-enter, then
-    // await the highlighter so a turn that finalized before init resolves still
-    // ends highlighted instead of stuck on the plain streaming text.
+    // Complete: finalize once (on transition or first paint). Mark it up front
+    // so intervening reconciles do not re-enter the async finalize.
     if (last !== "complete") {
       this.renderedStatus.set(message.id, message.status);
-      const id = message.id;
-      void renderMarkdownHighlighted(message.content).then((html) => {
-        if (this.disposed) {
-          return;
-        }
-        const target = this.bubbles.get(id)?.firstElementChild as HTMLElement | undefined;
-        if (target) {
-          target.innerHTML = html;
-        }
-      });
+      void this.finalizeTurn(message.id, body, message.content);
+    }
+  }
+
+  // Feeds the new suffix of a streaming turn to its smd parser, creating the
+  // parser on the first non-empty chunk. Content is append-only, so the slice
+  // past what has already been fed is exactly the delta smd needs.
+  private streamInto(body: HTMLElement, message: Message): void {
+    if (message.content === "") {
+      if (!this.streams.has(message.id)) {
+        body.textContent = "...";
+      }
+      return;
+    }
+    let stream = this.streams.get(message.id);
+    if (!stream) {
+      // First real content: clear the "..." placeholder before smd appends.
+      body.textContent = "";
+      stream = { controller: createStreamController(body), fed: 0 };
+      this.streams.set(message.id, stream);
+    }
+    const chunk = message.content.slice(stream.fed);
+    if (chunk !== "") {
+      stream.controller.write(chunk);
+      stream.fed = message.content.length;
+    }
+  }
+
+  // Finalizes a completed assistant turn. A turn streamed live through smd is
+  // flushed, then its finished DOM is run past the DOMPurify detector; if
+  // anything was stripped the live DOM is discarded for the trusted atomic
+  // render. A turn that never streamed live (instant completion) uses the atomic
+  // render directly.
+  private async finalizeTurn(id: string, body: HTMLElement, content: string): Promise<void> {
+    const stream = this.streams.get(id);
+    if (stream) {
+      const chunk = content.slice(stream.fed);
+      if (chunk !== "") {
+        stream.controller.write(chunk);
+        stream.fed = content.length;
+      }
+      await stream.controller.end();
+      this.streams.delete(id);
+      if (this.disposed) {
+        return;
+      }
+      if (!detectSanitizerBreach(body.innerHTML)) {
+        return;
+      }
+      // A construct escaped smd's append-only guards: discard and re-render from
+      // the trusted path rather than trust the live DOM.
+      body.replaceChildren();
+    }
+    const html = await renderMarkdownHighlighted(content);
+    if (this.disposed) {
+      return;
+    }
+    const target = this.bubbles.get(id)?.firstElementChild as HTMLElement | undefined;
+    if (target) {
+      target.innerHTML = html;
+    }
+  }
+
+  // Tears down a turn's live parser, if any, so no pending upgrade fires.
+  private disposeStream(id: string): void {
+    const stream = this.streams.get(id);
+    if (stream) {
+      stream.controller.dispose();
+      this.streams.delete(id);
     }
   }
 

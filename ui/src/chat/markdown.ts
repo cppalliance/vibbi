@@ -191,8 +191,11 @@ const md: MarkdownIt = new MarkdownIt({
 // NOT parse CSS values, so `style` is further constrained by the
 // `uponSanitizeAttribute` hook below to a color/font allow-list (see
 // `isSafeStyle`); `type`, `tabindex`, and `aria-label` are likewise scoped by
-// that hook to the single element each is needed on. DOMPurify still strips
-// scripts, event handlers, and `javascript:` URLs on its own.
+// that hook to the single element each is needed on. `target`/`rel` are allowed
+// so the link-hardening the streaming renderer applies is not stripped-then-read
+// as a change by the finalized-DOM detector; the `afterSanitizeAttributes` hook
+// still forces both to their safe values. DOMPurify strips scripts, event
+// handlers, and `javascript:` URLs on its own.
 const SANITIZE_CONFIG: Config = {
   ALLOWED_TAGS: [
     "p", "br", "hr", "blockquote", "pre", "code", "span", "button",
@@ -201,7 +204,10 @@ const SANITIZE_CONFIG: Config = {
     "h1", "h2", "h3", "h4", "h5", "h6",
     "table", "thead", "tbody", "tr", "th", "td",
   ],
-  ALLOWED_ATTR: ["href", "title", "class", "start", "style", "type", "aria-label", "tabindex"],
+  ALLOWED_ATTR: [
+    "href", "title", "class", "start", "style", "type", "aria-label", "tabindex",
+    "target", "rel",
+  ],
   ALLOW_DATA_ATTR: false,
 };
 
@@ -311,6 +317,22 @@ export async function renderMarkdownHighlighted(source: string): Promise<string>
     // Highlighter unavailable: render plain, escaped code blocks.
   }
   return renderMarkdown(source);
+}
+
+// Highlights a SINGLE fenced block for the streaming path's fence-close upgrade,
+// reusing the same Shiki highlighter and sanitizer as the finalized render. The
+// live streaming DOM shows a code fence plain while it is still open; once the
+// fence closes, the panel swaps in this trusted, sanitized `<pre>` (Shiki over
+// the block's plain text, so it can never carry markup). `info` is the fence's
+// language id (smd stores it as the `<code>` element's class). Awaits init so a
+// block that closes before the highlighter is ready still upgrades once it is.
+export async function highlightCodeBlock(code: string, info: string): Promise<string> {
+  try {
+    await initHighlighter();
+  } catch {
+    // Highlighter unavailable: fall back to the plain, escaped block.
+  }
+  return sanitizeHtml(highlightToHtml(code, info));
 }
 
 // Wires up copy-code buttons under a container via one delegated click handler,

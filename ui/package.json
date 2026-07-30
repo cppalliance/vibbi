@@ -36,7 +36,8 @@
     "markdown-it": "^14.3.0",
     "material-icon-theme": "^5.37.0",
     "shiki": "^4.3.1",
-    "solid-js": "^1.9.13"
+    "solid-js": "^1.9.13",
+    "streaming-markdown": "^0.2.15"
   },
   "devDependencies": {
     "@types/markdown-it": "^14.1.2",
