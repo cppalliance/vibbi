@@ -10,6 +10,21 @@ import { createSignal } from "solid-js";
 export const VIEW_IDS = ["explorer", "search", "scm", "run"] as const;
 export type ViewId = (typeof VIEW_IDS)[number];
 
+// Human-readable label per view, shown in the activity-bar tooltips and the
+// side-bar header. Typed as a total Record so adding a view id without a label
+// is a compile error - one source of truth, no drift with VIEW_IDS.
+export const VIEW_LABELS: Record<ViewId, string> = {
+  explorer: "Explorer",
+  search: "Search",
+  scm: "Source Control",
+  run: "Run and Debug",
+};
+
+// The label for a view. Used by the activity bar and the side-bar header.
+export function viewLabel(view: ViewId): string {
+  return VIEW_LABELS[view];
+}
+
 // Whether the primary side bar is visible.
 const [sideBarOpen, setSideBarOpen] = createSignal(true);
 // Which activity-bar view is selected.

@@ -11,6 +11,8 @@ import type { EditorView } from "@codemirror/view";
 
 import { createEditorView } from "../editor/editorView";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
+import SideBar from "./SideBar";
+import { SolidPanel } from "./SolidPanel";
 import {
   documents,
   registerEditorView,
@@ -184,9 +186,13 @@ class LazyPanel implements IContentRenderer {
 }
 
 // The `createComponent` factory Dockview calls per panel, dispatching on the
-// component name registered in `addPanel`. The editor is needed at first paint,
-// so it stays eager; the browser, terminal, and chat panels load on demand.
+// component name registered in `addPanel`. The side bar and editor are needed at
+// first paint, so they stay eager; the browser, terminal, and chat panels load
+// on demand.
 export function createComponent(options: { name: string }): IContentRenderer {
+  if (options.name === "sidebar") {
+    return new SolidPanel(SideBar);
+  }
   if (options.name === "editor") {
     return new EditorPanel();
   }

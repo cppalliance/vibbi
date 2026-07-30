@@ -10,6 +10,7 @@ import "dockview-core/dist/styles/dockview.css";
 import { buildDefaultLayout } from "./defaultLayout";
 import { createComponent } from "./panels";
 import { loadLayout, saveLayout } from "./layout";
+import { addSidebarPanel, needsSidebarPanel } from "./sidebarPanel";
 import { setDockApi } from "../services/dock";
 import { attachEditorTracking } from "../services/editor";
 
@@ -33,6 +34,13 @@ export default function Dock(): JSX.Element {
       if (serialized) {
         try {
           api.fromJSON(serialized);
+          // A layout persisted before the side bar was dockable has no
+          // "sidebar" panel; add it back (fromJSON is synchronous, so the tree
+          // is queryable immediately) so a returning user keeps their editors,
+          // splits, and terminal and simply gains the docked side bar.
+          if (needsSidebarPanel(api.panels.map((panel) => panel.id))) {
+            addSidebarPanel(api);
+          }
           return;
         } catch (err) {
           console.warn("failed to restore layout; using defaults", err);

@@ -1,10 +1,12 @@
-// The static app-shell frame. Everything except the center dock is plain Solid
-// chrome: a menu bar, a left activity bar (icon rail), a primary side bar, and
-// a status bar. The two pieces of chrome state (selected view, side-bar
-// visibility) live in the workbench service so commands can toggle them too.
-// This component also mounts the interaction surfaces (command palette, quick
-// open, notifications, context menus) and owns the global keybindings.
-import { For, Match, Show, Switch, onCleanup, onMount, type JSX } from "solid-js";
+// The static app-shell frame: a menu bar, a left activity bar (icon rail), and a
+// status bar wrapped around the center dock. The Primary Side Bar now lives
+// inside the dock (see SideBar.tsx) so it gets a real resize sash; only the
+// activity bar remains fixed chrome. The two pieces of chrome state (selected
+// view, side-bar visibility) live in the workbench service so commands can
+// toggle them too. This component also mounts the interaction surfaces (command
+// palette, quick open, notifications, context menus) and owns the global
+// keybindings.
+import { For, onCleanup, onMount, type JSX } from "solid-js";
 
 import Dock from "./Dock";
 import { ResizeHandles } from "./ResizeHandles";
@@ -18,28 +20,24 @@ import {
 import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
-import Explorer from "../explorer/Explorer";
-import Search from "../search/Search";
 import { openBrowserPanel } from "../services/browser";
 import { openChatPanel } from "../services/chat";
-import { openContextMenu } from "../services/contextMenu";
 import { newUntitledDocument, saveActiveDocument } from "../services/editor";
-import { addFolder } from "../services/fs";
 import { notifyInfo } from "../services/notifications";
-import { showQuickInput } from "../services/quickOpen";
 import { initTheme } from "../services/theme";
-import { activeView, showView, sideBarOpen, toggleSideBar, type ViewId } from "../services/workbench";
+import { activeView, showView, sideBarOpen, toggleSideBar, viewLabel, type ViewId } from "../services/workbench";
 import { formatZoomPercent, initZoom, resetZoom, zoom, zoomIn, zoomOut } from "../services/zoom";
 
-// The views the activity bar can select. Only Explorer has real intent for now;
-// the rest are placeholders wired to the same selection mechanism. `icon` is a
-// Codicon id (rendered as `codicon codicon-<icon>`), replacing the old emoji.
+// The views the activity bar can select. Only Explorer and Search have real
+// intent for now; the rest select the same mechanism and render a placeholder.
+// `icon` is a Codicon id (rendered as `codicon codicon-<icon>`); labels come
+// from the workbench service so the activity bar and side-bar header agree.
 const VIEWS = [
-  { id: "explorer", label: "Explorer", icon: "files" },
-  { id: "search", label: "Search", icon: "search" },
-  { id: "scm", label: "Source Control", icon: "source-control" },
-  { id: "run", label: "Run and Debug", icon: "debug-alt" },
-] as const satisfies readonly { id: ViewId; label: string; icon: string }[];
+  { id: "explorer", icon: "files" },
+  { id: "search", icon: "search" },
+  { id: "scm", icon: "source-control" },
+  { id: "run", icon: "debug-alt" },
+] as const satisfies readonly { id: ViewId; icon: string }[];
 
 export default function Shell(): JSX.Element {
   registerBuiltinCommands();
@@ -56,9 +54,6 @@ export default function Shell(): JSX.Element {
       showView(id);
     }
   };
-
-  const activeLabel = () =>
-    VIEWS.find((v) => v.id === activeView())?.label ?? "";
 
   // Restore the persisted zoom factor now that the shell (and therefore the
   // webview) is mounted; a first run resolves to 100%.
@@ -106,38 +101,6 @@ export default function Shell(): JSX.Element {
     onCleanup(() => window.removeEventListener("keydown", onKeyDown));
   });
 
-  // A context menu on the side bar. For the Explorer it offers adding a folder
-  // to the workspace; the collapse item works from any view.
-  const onSideBarContextMenu = (event: MouseEvent) => {
-    openContextMenu(event, [
-      {
-        id: "explorer.addFolder",
-        label: "Add Folder to Workspace...",
-        run: () => void addFolder(),
-      },
-      {
-        id: "explorer.newFile",
-        label: "New File...",
-        run: () => {
-          void showQuickInput({
-            prompt: "Name of the new file",
-            placeholder: "example.txt",
-          }).then((name) => {
-            if (name) {
-              notifyInfo(`Would create ${name}`);
-            }
-          });
-        },
-      },
-      { id: "sep", separator: true },
-      {
-        id: "explorer.collapse",
-        label: "Collapse Side Bar",
-        run: () => toggleSideBar(),
-      },
-    ]);
-  };
-
   return (
     <div class="vibbi-shell">
       <TitleBar />
@@ -152,8 +115,8 @@ export default function Shell(): JSX.Element {
                 classList={{
                   active: view.id === activeView() && sideBarOpen(),
                 }}
-                title={view.label}
-                aria-label={view.label}
+                title={viewLabel(view.id)}
+                aria-label={viewLabel(view.id)}
                 onClick={() => selectView(view.id)}
               >
                 <i class={`codicon codicon-${view.icon}`} aria-hidden="true" />
@@ -183,25 +146,6 @@ export default function Shell(): JSX.Element {
             <i class="codicon codicon-comment-discussion" aria-hidden="true" />
           </button>
         </nav>
-
-        <Show when={sideBarOpen()}>
-          <aside class="vibbi-sidebar" aria-label="Primary Side Bar">
-            <div class="vibbi-sidebar-header">{activeLabel()}</div>
-            <div
-              class="vibbi-sidebar-body"
-              onContextMenu={onSideBarContextMenu}
-            >
-              <Switch fallback={`${activeLabel()} view - placeholder`}>
-                <Match when={activeView() === "explorer"}>
-                  <Explorer />
-                </Match>
-                <Match when={activeView() === "search"}>
-                  <Search />
-                </Match>
-              </Switch>
-            </div>
-          </aside>
-        </Show>
 
         <section class="vibbi-center" aria-label="Editor Area">
           <Dock />
