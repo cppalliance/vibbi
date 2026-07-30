@@ -18,6 +18,7 @@ import type {
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import type { IDisposable } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 
@@ -29,6 +30,7 @@ import {
   writeTerminal,
 } from "../services/terminal";
 import { anysphereBase, anysphereSyntax } from "../editor/theme";
+import { WriteCoalescer, rafScheduler } from "./writeCoalescer";
 
 // A fitted terminal grid size in character cells.
 interface GridSize {
@@ -69,6 +71,8 @@ class TerminalPanel implements IContentRenderer {
   private readonly root: HTMLElement;
   private readonly term: Terminal;
   private readonly fitAddon: FitAddon;
+  // Batches backend output into one `term.write` per animation frame.
+  private readonly coalescer: WriteCoalescer;
 
   // The backend session id, null until `createTerminal` resolves.
   private terminalId: number | null = null;
@@ -79,6 +83,8 @@ class TerminalPanel implements IContentRenderer {
   private disposed = false;
   private resizeObserver: ResizeObserver | null = null;
   private onData: IDisposable | null = null;
+  // The GPU renderer, null until loaded and again after a context-loss fallback.
+  private webglAddon: WebglAddon | null = null;
 
   constructor() {
     this.root = document.createElement("div");
@@ -121,6 +127,7 @@ class TerminalPanel implements IContentRenderer {
     });
     this.fitAddon = new FitAddon();
     this.term.loadAddon(this.fitAddon);
+    this.coalescer = new WriteCoalescer((data) => this.term.write(data), rafScheduler);
   }
 
   get element(): HTMLElement {
@@ -129,6 +136,10 @@ class TerminalPanel implements IContentRenderer {
 
   init(_params: GroupPanelPartInitParameters): void {
     this.term.open(this.root);
+
+    // The WebGL renderer must be loaded after the terminal is mounted so its
+    // canvas exists. Matches Cursor/VS Code's `gpuAcceleration: auto` default.
+    this.loadWebglRenderer();
 
     // Forward keystrokes once the session exists; input before then is dropped,
     // and no input can arrive before the user focuses a live terminal.
@@ -161,6 +172,34 @@ class TerminalPanel implements IContentRenderer {
     this.syncSize();
   }
 
+  // Loads the GPU renderer, falling back silently to the default DOM renderer
+  // when WebGL is unavailable or its context is lost, so the terminal never
+  // crashes over rendering. Mirrors Cursor/VS Code automatic DOM fallback.
+  private loadWebglRenderer(): void {
+    let addon: WebglAddon;
+    try {
+      addon = new WebglAddon();
+    } catch (err) {
+      console.warn("terminal WebGL renderer unavailable; using DOM renderer", err);
+      return;
+    }
+    // A lost context (GPU reset, driver crash, backgrounded tab) invalidates the
+    // renderer; drop the addon and let xterm fall back to the DOM renderer.
+    addon.onContextLoss(() => {
+      addon.dispose();
+      if (this.webglAddon === addon) {
+        this.webglAddon = null;
+      }
+    });
+    try {
+      this.term.loadAddon(addon);
+      this.webglAddon = addon;
+    } catch (err) {
+      console.warn("terminal WebGL renderer failed to initialise; using DOM renderer", err);
+      addon.dispose();
+    }
+  }
+
   dispose(): void {
     this.disposed = true;
     if (this.terminalId !== null) {
@@ -175,6 +214,11 @@ class TerminalPanel implements IContentRenderer {
       this.unlisten();
       this.unlisten = null;
     }
+    // Drain any buffered output and cancel the pending frame before tearing the
+    // terminal down, so no coalesced write lands after disposal.
+    this.coalescer.dispose();
+    this.webglAddon?.dispose();
+    this.webglAddon = null;
     this.term.dispose();
   }
 
@@ -193,7 +237,7 @@ class TerminalPanel implements IContentRenderer {
       this.terminalId = id;
       for (const chunk of this.pending) {
         if (chunk.id === id) {
-          this.term.write(chunk.data);
+          this.coalescer.push(chunk.data);
         }
       }
       this.pending = [];
@@ -204,7 +248,7 @@ class TerminalPanel implements IContentRenderer {
   // yet known, and ignore other terminals' output.
   private handleChunk(id: number, data: Uint8Array): void {
     if (this.terminalId === id) {
-      this.term.write(data);
+      this.coalescer.push(data);
     } else if (this.terminalId === null) {
       this.pending.push({ id, data });
     }
