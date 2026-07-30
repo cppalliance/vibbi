@@ -34,6 +34,11 @@ regex = "1"
 # re-exports as `tauri::Url`, so a resolved string round-trips without drift).
 url = "2"
 tauri-plugin-dialog = "2"
+# The updater checks a signed release feed and installs updates; the process
+# plugin lets the app relaunch after applying one. Config lives in
+# tauri.conf.json under `plugins.updater` and `bundle.createUpdaterArtifacts`.
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 # `unstable` unlocks the multi-webview API (`Window::add_child`) used to embed
 # the native browser webview as a child of the main window; `specta` lets
 # `tauri-specta` collect the command surface for typed binding generation.

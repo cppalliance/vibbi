@@ -2,6 +2,7 @@
 // it. Each command is a thin adapter from a name to a service call, so the
 // palette, keybindings, and menus all invoke the same tested handlers. Add new
 // user-facing actions here.
+import { commands as ipc } from "../bindings";
 import { openBrowserPanel } from "../services/browser";
 import { notifyInfo } from "../services/notifications";
 import { resetLayout, focusPanel } from "../services/dock";
@@ -14,7 +15,8 @@ import {
 import { addFolder } from "../services/fs";
 import { openTerminalPanel } from "../services/terminal";
 import { showQuickPick } from "../services/quickOpen";
-import { toggleSideBar } from "../services/workbench";
+import { toggleTheme } from "../services/theme";
+import { showView, toggleSideBar } from "../services/workbench";
 import { CommandRegistry, type Command } from "./registry";
 
 // The single registry instance the workbench uses.
@@ -88,6 +90,13 @@ export function registerBuiltinCommands(): void {
       },
     },
     {
+      id: "edit.findInFiles",
+      title: "Find in Files",
+      category: "Edit",
+      keybinding: "Ctrl+Shift+F",
+      run: () => showView("search"),
+    },
+    {
       id: "view.toggleSideBar",
       title: "Toggle Primary Side Bar",
       category: "View",
@@ -104,6 +113,12 @@ export function registerBuiltinCommands(): void {
           action: { label: "OK", run: () => {} },
         });
       },
+    },
+    {
+      id: "view.toggleTheme",
+      title: "Toggle Theme",
+      category: "View",
+      run: () => toggleTheme(),
     },
     {
       id: "terminal.new",
@@ -148,6 +163,19 @@ export function registerBuiltinCommands(): void {
       category: "Workbench",
       keybinding: "Ctrl+P",
       run: () => openQuickOpen(),
+    },
+    {
+      id: "help.about",
+      title: "About vibbi",
+      category: "Help",
+      run: async () => {
+        try {
+          const info = await ipc.appVersion();
+          notifyInfo(`${info.name} ${info.version}`);
+        } catch {
+          notifyInfo("vibbi");
+        }
+      },
     },
   ];
 

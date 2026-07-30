@@ -17,12 +17,14 @@ import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import Explorer from "../explorer/Explorer";
+import { MenuBar } from "../menus/MenuBar";
 import Search from "../search/Search";
 import { openContextMenu } from "../services/contextMenu";
 import { newUntitledDocument, saveActiveDocument } from "../services/editor";
 import { addFolder } from "../services/fs";
 import { notifyInfo } from "../services/notifications";
 import { showQuickInput } from "../services/quickOpen";
+import { initTheme } from "../services/theme";
 import { activeView, showView, sideBarOpen, toggleSideBar } from "../services/workbench";
 
 // The views the activity bar can select. Only Explorer has real intent for now;
@@ -38,6 +40,10 @@ type ViewId = (typeof VIEWS)[number]["id"];
 
 export default function Shell() {
   registerBuiltinCommands();
+
+  // Apply the persisted theme as early as possible so the shell paints in the
+  // chosen theme; a first run (nothing persisted) resolves to the dark default.
+  void initTheme();
 
   // Clicking the active view's icon toggles the side bar, matching VS Code.
   const selectView = (id: ViewId) => {
@@ -114,21 +120,7 @@ export default function Shell() {
 
   return (
     <div class="vibbi-shell">
-      <div class="vibbi-menubar">
-        <span class="vibbi-menubar-title">vibbi</span>
-        <For each={["File", "Edit", "View", "Go", "Run", "Help"]}>
-          {(item) => <span class="vibbi-menubar-item">{item}</span>}
-        </For>
-        <span class="vibbi-statusbar-spacer" />
-        <button
-          type="button"
-          class="vibbi-menubar-cmd"
-          title="Show All Commands (Ctrl+Shift+P)"
-          onClick={() => openCommandPalette()}
-        >
-          {"\u2318 Commands"}
-        </button>
-      </div>
+      <MenuBar />
 
       <div class="vibbi-body">
         <nav class="vibbi-activitybar" aria-label="Activity Bar">

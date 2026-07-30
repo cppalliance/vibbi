@@ -9,6 +9,8 @@ fn main() {
             "app_version",
             "save_layout",
             "load_layout",
+            "save_settings",
+            "load_settings",
             "list_roots",
             "list_dir",
             "read_file",

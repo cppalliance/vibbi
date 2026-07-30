@@ -129,6 +129,44 @@ fn load_layout(app: AppHandle) -> Result<Option<String>, String> {
     vibbi_fs::layout::load_layout(&config_dir).map_err(|e| e.to_string())
 }
 
+/// Persists the serialized user `settings` JSON to the application config directory.
+///
+/// The payload is opaque frontend state (currently the selected theme); the
+/// backend stores it verbatim, so a new preference needs no backend change.
+///
+/// # Errors
+/// Returns a message if the config directory cannot be resolved or the settings
+/// cannot be written.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri command handlers receive AppHandle and deserialized arguments by value"
+)]
+fn save_settings(app: AppHandle, settings: String) -> Result<(), String> {
+    let config_dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    vibbi_fs::settings::save_settings(&config_dir, &settings).map_err(|e| e.to_string())
+}
+
+/// Loads the persisted user settings from the application config directory.
+///
+/// Returns `Ok(None)` when nothing has been saved yet, so the frontend falls
+/// back to its built-in defaults.
+///
+/// # Errors
+/// Returns a message if the config directory cannot be resolved or an existing
+/// settings file cannot be read.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri command handlers receive AppHandle by value"
+)]
+fn load_settings(app: AppHandle) -> Result<Option<String>, String> {
+    let config_dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    vibbi_fs::settings::load_settings(&config_dir).map_err(|e| e.to_string())
+}
+
 /// Returns the current set of workspace roots.
 ///
 /// # Errors
@@ -300,6 +338,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             app_version,
             save_layout,
             load_layout,
+            save_settings,
+            load_settings,
             list_roots,
             list_dir,
             read_file,
@@ -371,6 +411,13 @@ fn run() -> tauri::Result<()> {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // The updater checks a signed release feed and installs an update; the
+        // process plugin lets the frontend relaunch after one is applied. Both
+        // register their commands, but - like every app command - those are
+        // reachable only from the `main`-scoped capability, so the isolated
+        // browser child webviews still reach nothing.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             // Register the typed events before anything can emit one.
@@ -422,10 +469,12 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 27] = [
+    const ALL_COMMANDS: [&str; 29] = [
         "app_version",
         "save_layout",
         "load_layout",
+        "save_settings",
+        "load_settings",
         "list_roots",
         "list_dir",
         "read_file",

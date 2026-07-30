@@ -32,6 +32,28 @@ export const commands = {
 	 */
 	loadLayout: () => __TAURI_INVOKE<string | null>("load_layout"),
 	/**
+	 *  Persists the serialized user `settings` JSON to the application config directory.
+	 * 
+	 *  The payload is opaque frontend state (currently the selected theme); the
+	 *  backend stores it verbatim, so a new preference needs no backend change.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the config directory cannot be resolved or the settings
+	 *  cannot be written.
+	 */
+	saveSettings: (settings: string) => __TAURI_INVOKE<null>("save_settings", { settings }),
+	/**
+	 *  Loads the persisted user settings from the application config directory.
+	 * 
+	 *  Returns `Ok(None)` when nothing has been saved yet, so the frontend falls
+	 *  back to its built-in defaults.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the config directory cannot be resolved or an existing
+	 *  settings file cannot be read.
+	 */
+	loadSettings: () => __TAURI_INVOKE<string | null>("load_settings"),
+	/**
 	 *  Returns the current set of workspace roots.
 	 * 
 	 *  # Errors

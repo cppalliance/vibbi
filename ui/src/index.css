@@ -1,11 +1,13 @@
-/* Global reset for the full-viewport docking shell. The shell owns all further
-   styling in shell.css. */
+/* Global reset for the full-viewport docking shell. Design tokens (colors,
+   spacing, radius, type, and the dark/light theme sets) live in tokens.css,
+   imported here so they load before any component styling; the shell owns all
+   further styling in shell.css. */
+@import "./shell/tokens.css";
+
 :root {
-  color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
 }
 
 html,
