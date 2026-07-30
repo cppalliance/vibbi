@@ -183,8 +183,11 @@ class LazyPanel implements IContentRenderer {
         // rejection. Surface it so the user can recover by reopening the tab.
         console.error("vibbi: failed to load panel module", error);
         this.root.classList.add("vibbi-panel-error");
-        this.root.textContent =
-          "This panel failed to load. Close and reopen the tab to try again.";
+        // Surface the underlying error (not just a generic message) so a load
+        // failure is diagnosable from the panel itself rather than only the
+        // devtools console (which the packaged build does not expose).
+        const detail = error instanceof Error ? error.message : String(error);
+        this.root.textContent = `This panel failed to load: ${detail}. Close and reopen the tab to try again.`;
       });
   }
 
