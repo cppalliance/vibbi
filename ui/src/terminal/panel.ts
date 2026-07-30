@@ -129,6 +129,11 @@ class TerminalPanel implements IContentRenderer {
     this.term = new Terminal({
       convertEol: false,
       cursorBlink: true,
+      // Opt into xterm's proposed API, required by the addons we use at init:
+      // the Unicode 11 width provider and SearchAddon.onDidChangeResults (the
+      // find widget's match count). Without it, loading them throws and the
+      // whole terminal panel fails to load.
+      allowProposedApi: true,
       fontFamily: terminalFontFamily(),
       fontSize: terminalFontSize(),
       // The palette resolves from the single Anysphere token source in
