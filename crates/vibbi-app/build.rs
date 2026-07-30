@@ -4,8 +4,8 @@ fn main() {
     // registered commands; with it, a command is reachable only from a webview
     // whose capability grants the matching permission. The embedded browser
     // child webviews are in no capability, so they can invoke nothing.
-    let result = tauri_build::try_build(
-        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
+    let result = tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
             "app_version",
             "save_layout",
             "load_layout",
@@ -24,8 +24,13 @@ fn main() {
             "browser_stop",
             "browser_set_bounds",
             "browser_set_visible",
-        ])),
-    );
+            "browser_eval",
+            "browser_dom_snapshot",
+            "browser_click",
+            "browser_type",
+            "browser_screenshot",
+        ]),
+    ));
     if let Err(error) = result {
         panic!("failed to run tauri-build: {error}");
     }

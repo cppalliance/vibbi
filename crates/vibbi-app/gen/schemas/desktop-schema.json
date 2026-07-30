@@ -195,6 +195,12 @@
           "markdownDescription": "Enables the browser_back command without any pre-configured scope."
         },
         {
+          "description": "Enables the browser_click command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-click",
+          "markdownDescription": "Enables the browser_click command without any pre-configured scope."
+        },
+        {
           "description": "Enables the browser_create command without any pre-configured scope.",
           "type": "string",
           "const": "allow-browser-create",
@@ -205,6 +211,18 @@
           "type": "string",
           "const": "allow-browser-destroy",
           "markdownDescription": "Enables the browser_destroy command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_dom_snapshot command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-dom-snapshot",
+          "markdownDescription": "Enables the browser_dom_snapshot command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_eval command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-eval",
+          "markdownDescription": "Enables the browser_eval command without any pre-configured scope."
         },
         {
           "description": "Enables the browser_forward command without any pre-configured scope.",
@@ -225,6 +243,12 @@
           "markdownDescription": "Enables the browser_reload command without any pre-configured scope."
         },
         {
+          "description": "Enables the browser_screenshot command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-screenshot",
+          "markdownDescription": "Enables the browser_screenshot command without any pre-configured scope."
+        },
+        {
           "description": "Enables the browser_set_bounds command without any pre-configured scope.",
           "type": "string",
           "const": "allow-browser-set-bounds",
@@ -241,6 +265,12 @@
           "type": "string",
           "const": "allow-browser-stop",
           "markdownDescription": "Enables the browser_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_type command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-type",
+          "markdownDescription": "Enables the browser_type command without any pre-configured scope."
         },
         {
           "description": "Enables the list_dir command without any pre-configured scope.",
@@ -303,6 +333,12 @@
           "markdownDescription": "Denies the browser_back command without any pre-configured scope."
         },
         {
+          "description": "Denies the browser_click command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-click",
+          "markdownDescription": "Denies the browser_click command without any pre-configured scope."
+        },
+        {
           "description": "Denies the browser_create command without any pre-configured scope.",
           "type": "string",
           "const": "deny-browser-create",
@@ -313,6 +349,18 @@
           "type": "string",
           "const": "deny-browser-destroy",
           "markdownDescription": "Denies the browser_destroy command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_dom_snapshot command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-dom-snapshot",
+          "markdownDescription": "Denies the browser_dom_snapshot command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_eval command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-eval",
+          "markdownDescription": "Denies the browser_eval command without any pre-configured scope."
         },
         {
           "description": "Denies the browser_forward command without any pre-configured scope.",
@@ -333,6 +381,12 @@
           "markdownDescription": "Denies the browser_reload command without any pre-configured scope."
         },
         {
+          "description": "Denies the browser_screenshot command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-screenshot",
+          "markdownDescription": "Denies the browser_screenshot command without any pre-configured scope."
+        },
+        {
           "description": "Denies the browser_set_bounds command without any pre-configured scope.",
           "type": "string",
           "const": "deny-browser-set-bounds",
@@ -349,6 +403,12 @@
           "type": "string",
           "const": "deny-browser-stop",
           "markdownDescription": "Denies the browser_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_type command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-type",
+          "markdownDescription": "Denies the browser_type command without any pre-configured scope."
         },
         {
           "description": "Denies the list_dir command without any pre-configured scope.",

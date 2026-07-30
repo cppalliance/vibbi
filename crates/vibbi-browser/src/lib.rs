@@ -3,14 +3,18 @@
 //! This crate holds the parts of the browser that need no GUI and no Tauri
 //! runtime, so they compile fast and are covered by ordinary unit tests: the
 //! address-bar [`resolve_address`](address::resolve_address) normalizer, the
-//! [`History`](history::History) navigation-state reducer, and the [`NavState`]
-//! wire type the backend emits to the frontend to keep the URL bar in sync.
+//! [`History`](history::History) navigation-state reducer, the [`NavState`]
+//! wire type the backend emits to the frontend to keep the URL bar in sync, and
+//! the [`cdp`] module that builds Chrome `DevTools` Protocol messages and parses
+//! their replies for the browser control API.
 //!
 //! The GUI-bound work - creating the native child webview, positioning it over
-//! the panel, and driving navigation - lives in the Tauri binary, which calls
+//! the panel, driving navigation, and the `unsafe` COM call that runs a CDP
+//! method against the live webview - lives in the Tauri binary, which calls
 //! into this crate for every decision that does not require the webview itself.
 
 mod address;
+pub mod cdp;
 mod history;
 
 pub use crate::address::{

@@ -4045,6 +4045,8 @@ dependencies = [
  "vibbi-browser",
  "vibbi-core",
  "vibbi-fs",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]
@@ -4052,7 +4054,9 @@ name = "vibbi-browser"
 version = "0.0.0"
 dependencies = [
  "serde",
+ "serde_json",
  "specta",
+ "thiserror 2.0.19",
  "url",
 ]
 

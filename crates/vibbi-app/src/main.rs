@@ -312,7 +312,12 @@ fn run() -> tauri::Result<()> {
             browser::browser_reload,
             browser::browser_stop,
             browser::browser_set_bounds,
-            browser::browser_set_visible
+            browser::browser_set_visible,
+            browser::browser_eval,
+            browser::browser_dom_snapshot,
+            browser::browser_click,
+            browser::browser_type,
+            browser::browser_screenshot
         ])
         .run(tauri::generate_context!())
 }

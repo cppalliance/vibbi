@@ -23,6 +23,11 @@
     "allow-browser-reload",
     "allow-browser-stop",
     "allow-browser-set-bounds",
-    "allow-browser-set-visible"
+    "allow-browser-set-visible",
+    "allow-browser-eval",
+    "allow-browser-dom-snapshot",
+    "allow-browser-click",
+    "allow-browser-type",
+    "allow-browser-screenshot"
   ]
 }

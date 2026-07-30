@@ -17,13 +17,22 @@
 //! state reaches the frontend only through events targeted at the `main`
 //! webview, never broadcast to the browser webview itself.
 //!
-//! Basic navigation (load a URL, back, forward, reload, stop) is enough for
-//! human surfing and is all this slice exposes. The richer control API - execute
-//! JS, read and mutate the DOM, screenshots, CDP event subscriptions - is a
-//! later slice; it reaches the same webview through
+//! Beyond basic navigation (load a URL, back, forward, reload, stop), this
+//! module exposes the control API a future LLM driver reaches through the
+//! trusted app UI: evaluate JS, snapshot the DOM, click, type, and screenshot.
+//! Each runs a Chrome `DevTools` Protocol method against the webview through
 //! [`Webview::with_webview`](tauri::Webview::with_webview), which on Windows
 //! yields the `ICoreWebView2Controller` and its `CallDevToolsProtocolMethod`.
-//! That path is why the [`Webview`] handle is retained in each [`Session`].
+//! That path is why the [`Webview`] handle is retained in each [`Session`]. The
+//! CDP message construction and reply parsing are pure and live in
+//! [`vibbi_browser::cdp`]; the [`com`] submodule contains the `unsafe` COM call.
+//!
+//! These control commands are registered like every other app command and are
+//! therefore callable only from the trusted `main` webview: they take a
+//! `panel_id` and act *upon* a browser webview, so the browser webviews remain
+//! unable to invoke them (or anything else), preserving the isolation invariant.
+
+mod com;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -34,7 +43,7 @@ use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Webview, WebviewUrl, Window,
 };
 use url::Url;
-use vibbi_browser::{resolve_address, History, NavState};
+use vibbi_browser::{cdp, resolve_address, History, NavState};
 
 use crate::MAIN_WINDOW_LABEL;
 
@@ -318,6 +327,99 @@ pub(crate) async fn browser_stop(
 ) -> Result<(), String> {
     let webview = webview_for(&state, &panel_id)?;
     webview.eval("window.stop()").map_err(|e| e.to_string())
+}
+
+/// Evaluates `js` in the `panel_id` webview and returns the resulting value.
+///
+/// Runs a CDP `Runtime.evaluate`; the value is returned by value and any
+/// returned promise is awaited. This is the general escape hatch the control
+/// API is built on.
+///
+/// # Errors
+/// Returns a message if there is no such panel, the state lock is poisoned, the
+/// COM call fails, the script threw, or the reply cannot be parsed.
+#[tauri::command]
+pub(crate) async fn browser_eval(
+    state: State<'_, BrowserManager>,
+    panel_id: String,
+    js: String,
+) -> Result<serde_json::Value, String> {
+    let webview = webview_for(&state, &panel_id)?;
+    let reply = com::call_cdp(webview, cdp::eval_call(&js)).await?;
+    cdp::parse_eval_value(&reply).map_err(|e| e.to_string())
+}
+
+/// Captures a DOM snapshot of the `panel_id` webview as serialized outer HTML.
+///
+/// Reflects the live DOM (including script-driven mutations), not the original
+/// page source.
+///
+/// # Errors
+/// Returns a message if there is no such panel, the state lock is poisoned, the
+/// COM call fails, or the reply is not a string.
+#[tauri::command]
+pub(crate) async fn browser_dom_snapshot(
+    state: State<'_, BrowserManager>,
+    panel_id: String,
+) -> Result<String, String> {
+    let webview = webview_for(&state, &panel_id)?;
+    let reply = com::call_cdp(webview, cdp::dom_snapshot_call()).await?;
+    cdp::parse_dom_snapshot(&reply).map_err(|e| e.to_string())
+}
+
+/// Left-clicks the `panel_id` webview at `(x, y)` in page CSS-pixel coordinates.
+///
+/// Dispatches a CDP `mousePressed`/`mouseReleased` pair via
+/// `Input.dispatchMouseEvent`.
+///
+/// # Errors
+/// Returns a message if there is no such panel, the state lock is poisoned, or
+/// either dispatch fails.
+#[tauri::command]
+pub(crate) async fn browser_click(
+    state: State<'_, BrowserManager>,
+    panel_id: String,
+    x: f64,
+    y: f64,
+) -> Result<(), String> {
+    let webview = webview_for(&state, &panel_id)?;
+    com::call_cdp_all(webview, cdp::click_calls(x, y)).await
+}
+
+/// Types `text` into the `panel_id` webview, one CDP key event per character.
+///
+/// Sends the characters to whatever element currently has focus; it does not
+/// move focus itself. Pair with [`browser_click`] to focus a field first.
+///
+/// # Errors
+/// Returns a message if there is no such panel, the state lock is poisoned, or
+/// any key-event dispatch fails.
+#[tauri::command]
+pub(crate) async fn browser_type(
+    state: State<'_, BrowserManager>,
+    panel_id: String,
+    text: String,
+) -> Result<(), String> {
+    let webview = webview_for(&state, &panel_id)?;
+    com::call_cdp_all(webview, cdp::type_calls(&text)).await
+}
+
+/// Captures a screenshot of the `panel_id` webview as a base64-encoded PNG.
+///
+/// Runs a CDP `Page.captureScreenshot`; the returned string is the raw base64
+/// payload with no data-URI prefix.
+///
+/// # Errors
+/// Returns a message if there is no such panel, the state lock is poisoned, the
+/// COM call fails, or the reply carries no image data.
+#[tauri::command]
+pub(crate) async fn browser_screenshot(
+    state: State<'_, BrowserManager>,
+    panel_id: String,
+) -> Result<String, String> {
+    let webview = webview_for(&state, &panel_id)?;
+    let reply = com::call_cdp(webview, cdp::screenshot_call()).await?;
+    cdp::parse_screenshot_data(&reply).map_err(|e| e.to_string())
 }
 
 /// Repositions and resizes the `panel_id` webview to track its panel's `rect`.

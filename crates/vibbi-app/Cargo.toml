@@ -27,5 +27,11 @@ serde_json.workspace = true
 specta.workspace = true
 url.workspace = true
 
+# The CDP-over-COM browser control path is Windows-only; on other targets the
+# control commands compile to a stub that returns an unsupported-platform error.
+[target.'cfg(windows)'.dependencies]
+webview2-com.workspace = true
+windows.workspace = true
+
 [lints]
 workspace = true

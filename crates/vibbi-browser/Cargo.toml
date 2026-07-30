@@ -9,7 +9,9 @@ description = "Pure browser-panel logic for vibbi: address normalization, naviga
 
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true
 specta.workspace = true
+thiserror.workspace = true
 url.workspace = true
 
 [lints]
