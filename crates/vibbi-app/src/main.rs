@@ -9,6 +9,8 @@
 // On Windows, prevent a console window from opening alongside the app in release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod browser;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
@@ -20,8 +22,16 @@ use vibbi_fs::search::{SearchOptions, SearchResults};
 use vibbi_fs::watcher::{ChangeEvent, RootWatcher};
 use vibbi_fs::workspace::{self, DirEntry, Workspace, WorkspaceRoot};
 
+use crate::browser::BrowserManager;
+
 /// The Tauri event name carrying filesystem change events to the frontend.
 const FS_CHANGE_EVENT: &str = "workspace://fs-change";
+
+/// The label of the main application window and its UI webview.
+///
+/// Navigation-state events target this label so they reach the app UI and never
+/// the isolated browser webviews, which carry their panel ids as labels.
+const MAIN_WINDOW_LABEL: &str = "main";
 
 /// The application's shared, mutable workspace state.
 ///
@@ -281,6 +291,7 @@ fn run() -> tauri::Result<()> {
                 workspace: Mutex::new(workspace),
                 watchers: Mutex::new(watchers),
             });
+            app.manage(BrowserManager::new());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -292,7 +303,16 @@ fn run() -> tauri::Result<()> {
             read_file,
             write_file,
             add_folder,
-            search_workspace
+            search_workspace,
+            browser::browser_create,
+            browser::browser_destroy,
+            browser::browser_navigate,
+            browser::browser_back,
+            browser::browser_forward,
+            browser::browser_reload,
+            browser::browser_stop,
+            browser::browser_set_bounds,
+            browser::browser_set_visible
         ])
         .run(tauri::generate_context!())
 }

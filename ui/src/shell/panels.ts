@@ -10,6 +10,7 @@ import type {
 } from "dockview-core";
 import type { EditorView } from "@codemirror/view";
 
+import { createBrowserPanel } from "../browser/panel";
 import { createEditorView } from "../editor/editorView";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
 import {
@@ -111,6 +112,9 @@ function readEditorParams(params: GroupPanelPartInitParameters): EditorPanelPara
 export function createComponent(options: { name: string }): IContentRenderer {
   if (options.name === "editor") {
     return new EditorPanel();
+  }
+  if (options.name === "browser") {
+    return createBrowserPanel();
   }
   return new PlaceholderPanel();
 }

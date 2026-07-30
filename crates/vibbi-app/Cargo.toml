@@ -18,11 +18,14 @@ tauri-build.workspace = true
 [dependencies]
 vibbi-core.workspace = true
 vibbi-fs.workspace = true
+vibbi-browser.workspace = true
 tauri.workspace = true
 tauri-plugin-dialog.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+specta.workspace = true
+url.workspace = true
 
 [lints]
 workspace = true

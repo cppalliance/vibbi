@@ -177,6 +177,222 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the add_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-add-folder",
+          "markdownDescription": "Enables the add_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the app_version command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-app-version",
+          "markdownDescription": "Enables the app_version command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_back command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-back",
+          "markdownDescription": "Enables the browser_back command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-create",
+          "markdownDescription": "Enables the browser_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_destroy command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-destroy",
+          "markdownDescription": "Enables the browser_destroy command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_forward command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-forward",
+          "markdownDescription": "Enables the browser_forward command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_navigate command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-navigate",
+          "markdownDescription": "Enables the browser_navigate command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_reload command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-reload",
+          "markdownDescription": "Enables the browser_reload command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_set_bounds command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-set-bounds",
+          "markdownDescription": "Enables the browser_set_bounds command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_set_visible command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-set-visible",
+          "markdownDescription": "Enables the browser_set_visible command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-stop",
+          "markdownDescription": "Enables the browser_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the list_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-list-dir",
+          "markdownDescription": "Enables the list_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the list_roots command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-list-roots",
+          "markdownDescription": "Enables the list_roots command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the load_layout command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-load-layout",
+          "markdownDescription": "Enables the load_layout command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the read_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-read-file",
+          "markdownDescription": "Enables the read_file command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the save_layout command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-save-layout",
+          "markdownDescription": "Enables the save_layout command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the search_workspace command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-search-workspace",
+          "markdownDescription": "Enables the search_workspace command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the write_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-write-file",
+          "markdownDescription": "Enables the write_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the add_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-add-folder",
+          "markdownDescription": "Denies the add_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_version command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-app-version",
+          "markdownDescription": "Denies the app_version command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_back command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-back",
+          "markdownDescription": "Denies the browser_back command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-create",
+          "markdownDescription": "Denies the browser_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_destroy command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-destroy",
+          "markdownDescription": "Denies the browser_destroy command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_forward command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-forward",
+          "markdownDescription": "Denies the browser_forward command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_navigate command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-navigate",
+          "markdownDescription": "Denies the browser_navigate command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_reload command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-reload",
+          "markdownDescription": "Denies the browser_reload command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_set_bounds command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-set-bounds",
+          "markdownDescription": "Denies the browser_set_bounds command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_set_visible command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-set-visible",
+          "markdownDescription": "Denies the browser_set_visible command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-stop",
+          "markdownDescription": "Denies the browser_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the list_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-list-dir",
+          "markdownDescription": "Denies the list_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the list_roots command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-list-roots",
+          "markdownDescription": "Denies the list_roots command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the load_layout command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-load-layout",
+          "markdownDescription": "Denies the load_layout command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the read_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-read-file",
+          "markdownDescription": "Denies the read_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the save_layout command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-save-layout",
+          "markdownDescription": "Denies the save_layout command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the search_workspace command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-search-workspace",
+          "markdownDescription": "Denies the search_workspace command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the write_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-write-file",
+          "markdownDescription": "Denies the write_file command without any pre-configured scope."
+        },
+        {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",
           "type": "string",
           "const": "core:default",

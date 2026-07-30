@@ -4036,12 +4036,24 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "specta",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tokio",
+ "url",
+ "vibbi-browser",
  "vibbi-core",
  "vibbi-fs",
+]
+
+[[package]]
+name = "vibbi-browser"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "specta",
+ "url",
 ]
 
 [[package]]

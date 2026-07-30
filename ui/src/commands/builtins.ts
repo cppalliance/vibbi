@@ -2,6 +2,7 @@
 // it. Each command is a thin adapter from a name to a service call, so the
 // palette, keybindings, and menus all invoke the same tested handlers. Add new
 // user-facing actions here.
+import { openBrowserPanel } from "../services/browser";
 import { notifyInfo } from "../services/notifications";
 import { resetLayout, focusPanel } from "../services/dock";
 import {
@@ -110,6 +111,16 @@ export function registerBuiltinCommands(): void {
       run: () => {
         if (!focusPanel("terminal")) {
           notifyInfo("Terminal panel is not open");
+        }
+      },
+    },
+    {
+      id: "browser.open",
+      title: "Open Browser",
+      category: "Browser",
+      run: () => {
+        if (openBrowserPanel() === null) {
+          notifyInfo("Cannot open a browser panel right now");
         }
       },
     },

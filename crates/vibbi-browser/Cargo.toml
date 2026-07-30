@@ -1,0 +1,16 @@
+[package]
+name = "vibbi-browser"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Pure browser-panel logic for vibbi: address normalization, navigation history, and the navigation-state wire type."
+
+[dependencies]
+serde.workspace = true
+specta.workspace = true
+url.workspace = true
+
+[lints]
+workspace = true
