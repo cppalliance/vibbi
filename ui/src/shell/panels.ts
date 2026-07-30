@@ -10,9 +10,6 @@ import type {
 } from "dockview-core";
 import type { EditorView } from "@codemirror/view";
 
-import { createBrowserPanel } from "../browser/panel";
-import { createChatPanel } from "../chat/panel";
-import { createTerminalPanel } from "../terminal/panel";
 import { createEditorView } from "../editor/editorView";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
 import {
@@ -109,20 +106,106 @@ function readEditorParams(params: GroupPanelPartInitParameters): EditorPanelPara
   return { docId, languageId, title };
 }
 
+// A renderer that defers its real module until the panel is first created, so
+// heavy panel dependencies (Shiki, xterm, markdown-it) land in their own async
+// chunks instead of the initial bundle. The wrapper root uses `display: contents`
+// so the loaded panel's own element is the effective dock child, preserving the
+// exact layout the eager panels had.
+class LazyPanel implements IContentRenderer {
+  private readonly root: HTMLElement;
+  private readonly load: () => Promise<IContentRenderer>;
+  private inner: IContentRenderer | null = null;
+  private disposed = false;
+  private pendingLayout: { width: number; height: number } | null = null;
+  private focusPending = false;
+
+  constructor(load: () => Promise<IContentRenderer>) {
+    this.load = load;
+    this.root = document.createElement("div");
+    this.root.className = "vibbi-lazy-panel";
+  }
+
+  get element(): HTMLElement {
+    return this.root;
+  }
+
+  init(params: GroupPanelPartInitParameters): void {
+    this.load()
+      .then((inner) => {
+        if (this.disposed) {
+          inner.dispose?.();
+          return;
+        }
+        this.inner = inner;
+        this.root.append(inner.element);
+        inner.init(params);
+        if (this.pendingLayout && inner.layout) {
+          inner.layout(this.pendingLayout.width, this.pendingLayout.height);
+          this.pendingLayout = null;
+        }
+        if (this.focusPending) {
+          inner.focus?.();
+          this.focusPending = false;
+        }
+      })
+      .catch((error: unknown) => {
+        if (this.disposed) {
+          return;
+        }
+        // A chunk that fails to load (corrupt cache, an updater swapping assets
+        // mid-session) would otherwise leave a blank panel and an unhandled
+        // rejection. Surface it so the user can recover by reopening the tab.
+        console.error("vibbi: failed to load panel module", error);
+        this.root.classList.add("vibbi-panel-error");
+        this.root.textContent =
+          "This panel failed to load. Close and reopen the tab to try again.";
+      });
+  }
+
+  layout(width: number, height: number): void {
+    if (this.inner) {
+      this.inner.layout?.(width, height);
+    } else {
+      this.pendingLayout = { width, height };
+    }
+  }
+
+  focus(): void {
+    if (this.inner) {
+      this.inner.focus?.();
+    } else {
+      this.focusPending = true;
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.inner?.dispose?.();
+    this.inner = null;
+  }
+}
+
 // The `createComponent` factory Dockview calls per panel, dispatching on the
-// component name registered in `addPanel`.
+// component name registered in `addPanel`. The editor is needed at first paint,
+// so it stays eager; the browser, terminal, and chat panels load on demand.
 export function createComponent(options: { name: string }): IContentRenderer {
   if (options.name === "editor") {
     return new EditorPanel();
   }
   if (options.name === "browser") {
-    return createBrowserPanel();
+    return new LazyPanel(() =>
+      import("../browser/panel").then((m) => m.createBrowserPanel()),
+    );
   }
   if (options.name === "terminal") {
-    return createTerminalPanel();
+    return new LazyPanel(() =>
+      import("../terminal/panel").then((m) => m.createTerminalPanel()),
+    );
   }
   if (options.name === "chat") {
-    return createChatPanel();
+    return new LazyPanel(() =>
+      import("../chat/panel").then((m) => m.createChatPanel()),
+    );
   }
   return new PlaceholderPanel();
 }

@@ -516,6 +516,22 @@ body,
 }
 
 /* Editor panel: a CodeMirror view fills the whole Dockview panel region. */
+.vibbi-lazy-panel {
+  display: contents;
+}
+
+/* On a chunk-load failure the lazy wrapper reveals its own box to show the
+   recovery message, overriding the display: contents used on the happy path. */
+.vibbi-lazy-panel.vibbi-panel-error {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 16px;
+  color: var(--vibbi-fg-dim);
+  font-size: 13px;
+  text-align: center;
+}
+
 .vibbi-editor-panel {
   height: 100%;
   overflow: hidden;
