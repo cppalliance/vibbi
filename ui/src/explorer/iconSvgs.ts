@@ -115,8 +115,10 @@ import folderUi from "material-icon-theme/icons/folder-ui.svg?raw";
 import folderUiOpen from "material-icon-theme/icons/folder-ui-open.svg?raw";
 
 // icon id -> raw SVG markup. Keyed by the exact material-icon-theme id, so the
-// ids `icons.ts` returns index straight into this table.
-const SVGS: Readonly<Record<string, string>> = {
+// ids `icons.ts` returns index straight into this table. Exported so the drift
+// guard in iconManifest.test.ts can compare its keys against the generator's
+// id source (iconIds.mjs) and the committed manifest.
+export const SVGS: Readonly<Record<string, string>> = {
   file,
   typescript,
   react_ts: reactTs,
