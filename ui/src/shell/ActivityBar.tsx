@@ -76,8 +76,8 @@ export default function ActivityBar(): JSX.Element {
       <button
         type="button"
         class="vibbi-activitybar-btn"
-        title="Chat"
-        aria-label="Chat"
+        title="Agent"
+        aria-label="Agent"
         onClick={() => openChatPanel()}
       >
         <i class="codicon codicon-comment-discussion" aria-hidden="true" />

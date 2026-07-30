@@ -175,11 +175,11 @@ export function registerBuiltinCommands(): void {
     },
     {
       id: "chat.new",
-      title: "New Chat",
-      category: "Chat",
+      title: "New Agent",
+      category: "Agent",
       run: () => {
         if (newChatPanel() === null) {
-          notifyInfo("Cannot open a chat panel right now");
+          notifyInfo("Cannot open an agent panel right now");
         }
       },
     },

@@ -73,7 +73,7 @@ export function buildDefaultLayout(api: DockviewApi): void {
   api.addPanel({
     id: FIRST_CHAT_PANEL_ID,
     component: "chat",
-    title: "Chat",
+    title: "Agent",
     initialWidth: CHAT_INITIAL_WIDTH,
     position: { direction: "right" },
   });

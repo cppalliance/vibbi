@@ -29,8 +29,8 @@ class ChatHeaderAction implements IHeaderActionsRenderer {
     this.button = document.createElement("button");
     this.button.type = "button";
     this.button.className = "vibbi-chat-new-action";
-    this.button.title = "New Chat";
-    this.button.setAttribute("aria-label", "New Chat");
+    this.button.title = "New Agent";
+    this.button.setAttribute("aria-label", "New Agent");
 
     const glyph = document.createElement("i");
     glyph.className = "codicon codicon-add";

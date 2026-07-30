@@ -310,7 +310,7 @@ class ChatPanel implements IContentRenderer {
         bubble.classList.add("vibbi-chat-msg-error");
         const notice = document.createElement("div");
         notice.className = "vibbi-chat-error";
-        notice.textContent = message.error ?? "The chat request failed.";
+        notice.textContent = message.error ?? "The agent request failed.";
         body.append(notice);
         this.renderedStatus.set(message.id, message.status);
       }

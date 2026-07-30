@@ -32,7 +32,7 @@ export function friendlyChatError(raw: string): string {
   if (/api[\s_-]*key|ANTHROPIC_API_KEY|missingapikey/i.test(raw)) {
     return "Set ANTHROPIC_API_KEY in the environment, then try again.";
   }
-  return raw.trim() === "" ? "The chat request failed." : raw;
+  return raw.trim() === "" ? "The agent request failed." : raw;
 }
 
 // Starts streaming a completion for `conversationId` from the given transcript.
@@ -164,7 +164,7 @@ export function openChatPanel(): string | null {
   const panel = api.addPanel({
     id,
     component: CHAT_COMPONENT,
-    title: "Chat",
+    title: "Agent",
     initialWidth: 360,
     position: { direction: "right" },
   });
@@ -188,7 +188,7 @@ export function newChatPanel(): string | null {
   const panel = api.addPanel({
     id,
     component: CHAT_COMPONENT,
-    title: "Chat",
+    title: "Agent",
     ...(referenceId !== undefined
       ? { position: { referencePanel: referenceId, direction: "within" } }
       : { initialWidth: 360, position: { direction: "right" } }),
