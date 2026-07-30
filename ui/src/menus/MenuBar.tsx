@@ -53,10 +53,10 @@ export function MenuBar() {
   });
 
   return (
-    <div class="vibbi-menubar" ref={barRef}>
-      <span class="vibbi-menubar-title">vibbi</span>
+    <div class="vibbi-menubar" ref={barRef} data-tauri-drag-region>
+      <span class="vibbi-menubar-title" data-tauri-drag-region>vibbi</span>
       <For each={MENUS}>{(menu) => <MenuButton menu={menu} open={open() === menu.label} onToggle={() => toggle(menu.label)} onHover={() => hover(menu.label)} onRun={runItem} />}</For>
-      <span class="vibbi-statusbar-spacer" />
+      <span class="vibbi-statusbar-spacer" data-tauri-drag-region />
       <button
         type="button"
         class="vibbi-menubar-cmd"

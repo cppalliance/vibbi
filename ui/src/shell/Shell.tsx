@@ -7,6 +7,8 @@
 import { For, Match, Show, Switch, onCleanup, onMount } from "solid-js";
 
 import Dock from "./Dock";
+import { ResizeHandles } from "./ResizeHandles";
+import { TitleBar } from "./TitleBar";
 import "./shell.css";
 import {
   openCommandPalette,
@@ -17,7 +19,6 @@ import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import Explorer from "../explorer/Explorer";
-import { MenuBar } from "../menus/MenuBar";
 import Search from "../search/Search";
 import { openContextMenu } from "../services/contextMenu";
 import { newUntitledDocument, saveActiveDocument } from "../services/editor";
@@ -121,7 +122,7 @@ export default function Shell() {
 
   return (
     <div class="vibbi-shell">
-      <MenuBar />
+      <TitleBar />
 
       <div class="vibbi-body">
         <nav class="vibbi-activitybar" aria-label="Activity Bar">
@@ -188,6 +189,7 @@ export default function Shell() {
       <QuickOverlay />
       <Notifications />
       <ContextMenu />
+      <ResizeHandles />
     </div>
   );
 }

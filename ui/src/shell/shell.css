@@ -23,15 +23,65 @@ body,
   overflow: hidden;
 }
 
-/* Menu bar */
+/* Custom titlebar: the top strip of the frameless window. It hosts the menu bar
+   (left, flexible) and the window-control buttons (right), and is a Tauri drag
+   region. Elements carrying `data-tauri-drag-region` move the window on drag;
+   the buttons inside do not carry it, so they stay clickable. */
+.vibbi-titlebar {
+  display: flex;
+  align-items: stretch;
+  height: var(--vibbi-menubar-h);
+  background: var(--bg-chrome);
+  border-bottom: 1px solid var(--vibbi-border);
+  user-select: none;
+}
+
+/* Menu bar - lives inside the titlebar and grows to fill it. Its own empty
+   background and the trailing spacer are drag regions (see MenuBar.tsx). */
 .vibbi-menubar {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 0 12px;
-  background: var(--vibbi-surface);
-  border-bottom: 1px solid var(--vibbi-border);
+  background: transparent;
   user-select: none;
+}
+
+/* Window controls: minimize / maximize-restore / close, right-aligned in the
+   titlebar. Full-height square hit targets matching the Windows control cluster;
+   the close button gets the conventional red hover. */
+.vibbi-window-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+}
+
+.vibbi-window-btn {
+  width: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--vibbi-fg-dim);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.vibbi-window-btn .codicon {
+  font-size: 14px;
+}
+
+.vibbi-window-btn:hover {
+  background: var(--vibbi-hover);
+  color: var(--vibbi-fg);
+}
+
+.vibbi-window-btn-close:hover {
+  background: var(--vibbi-error);
+  color: var(--vibbi-fg-strong);
 }
 
 .vibbi-menubar-title {
@@ -929,4 +979,86 @@ body,
 .vibbi-search-results:hover::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-hover);
   background-clip: padding-box;
+}
+
+/* Frameless resize handles. The layer itself is click-through (pointer-events:
+   none); only the individual handles capture pointer events, so the UI beneath
+   is untouched. Edges are thin strips; corners are small squares layered above
+   the edges so diagonal resize wins in the corners. Handles are invisible - the
+   OS resize cursor is signaled by `cursor`. */
+.vibbi-resize-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+}
+
+.vibbi-resize-handle {
+  position: fixed;
+  pointer-events: auto;
+}
+
+/* Edge thickness / corner size. */
+.vibbi-resize-n,
+.vibbi-resize-s {
+  left: 6px;
+  right: 6px;
+  height: 4px;
+  cursor: ns-resize;
+}
+
+.vibbi-resize-e,
+.vibbi-resize-w {
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  cursor: ew-resize;
+}
+
+.vibbi-resize-n {
+  top: 0;
+}
+
+.vibbi-resize-s {
+  bottom: 0;
+}
+
+.vibbi-resize-e {
+  right: 0;
+}
+
+.vibbi-resize-w {
+  left: 0;
+}
+
+.vibbi-resize-nw,
+.vibbi-resize-ne,
+.vibbi-resize-sw,
+.vibbi-resize-se {
+  width: 8px;
+  height: 8px;
+}
+
+.vibbi-resize-nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.vibbi-resize-ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.vibbi-resize-sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.vibbi-resize-se {
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
 }
