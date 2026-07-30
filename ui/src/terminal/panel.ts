@@ -20,6 +20,7 @@ import type { IDisposable, ILink, ILinkProvider } from "@xterm/xterm";
 import type { ISearchOptions } from "@xterm/addon-search";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
+import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
@@ -36,6 +37,7 @@ import { openFile } from "../services/editor";
 import { openExternalUrl } from "../services/opener";
 import { anysphereBase, anysphereSyntax } from "../editor/theme";
 import { TerminalFindWidget } from "./findWidget";
+import { FrameCoalescer } from "./frameCoalescer";
 import { findPathLinks } from "./pathLinks";
 import { WriteCoalescer, rafScheduler } from "./writeCoalescer";
 
@@ -97,6 +99,8 @@ class TerminalPanel implements IContentRenderer {
   private readonly fitAddon: FitAddon;
   // Batches backend output into one `term.write` per animation frame.
   private readonly coalescer: WriteCoalescer;
+  // Collapses a burst of resize/layout events into one fit per frame.
+  private readonly fitCoalescer: FrameCoalescer;
   // Full-buffer search (Ctrl+F find widget) over the terminal scrollback.
   private readonly search: SearchAddon;
   private readonly findWidget: TerminalFindWidget;
@@ -156,6 +160,14 @@ class TerminalPanel implements IContentRenderer {
     this.fitAddon = new FitAddon();
     this.term.loadAddon(this.fitAddon);
     this.coalescer = new WriteCoalescer((data) => this.term.write(data), rafScheduler);
+    this.fitCoalescer = new FrameCoalescer(() => this.performFit(), rafScheduler);
+
+    // Unicode 11 width tables must be active before any content is written so
+    // wide characters, emoji, and CJK measure to the right cell count. The
+    // addon is loaded here (before `open`) and made active immediately, matching
+    // VS Code's recommended `terminal.integrated.unicodeVersion: "11"`.
+    this.term.loadAddon(new Unicode11Addon());
+    this.term.unicode.activeVersion = "11";
 
     this.search = new SearchAddon();
     this.term.loadAddon(this.search);
@@ -229,7 +241,7 @@ class TerminalPanel implements IContentRenderer {
       }
     });
 
-    this.resizeObserver = new ResizeObserver(() => this.syncSize());
+    this.resizeObserver = new ResizeObserver(() => this.fitCoalescer.request());
     this.resizeObserver.observe(this.root);
 
     // The container has no measured size until the first layout pass; create
@@ -237,9 +249,10 @@ class TerminalPanel implements IContentRenderer {
     requestAnimationFrame(() => this.start());
   }
 
-  // Dockview calls this on every panel resize; keep the fit and PTY in step.
+  // Dockview calls this on every panel resize; a burst of layout calls coalesces
+  // into one fit on the next frame so measurement and PTY resizes never thrash.
   layout(_width: number, _height: number): void {
-    this.syncSize();
+    this.fitCoalescer.request();
   }
 
   // Loads the GPU renderer, falling back silently to the default DOM renderer
@@ -348,6 +361,8 @@ class TerminalPanel implements IContentRenderer {
     }
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
+    // Cancel any pending fit frame so no resize lands after teardown.
+    this.fitCoalescer.dispose();
     this.onData?.dispose();
     this.onData = null;
     if (this.unlisten) {
@@ -395,8 +410,14 @@ class TerminalPanel implements IContentRenderer {
   }
 
   // Fits the terminal to its container, returning the resulting grid, or null
-  // when the container has no usable size yet.
+  // when the container has no usable size yet. A zero-size or detached container
+  // (an offscreen tab, a panel mid-teardown) makes the fit addon measure against
+  // a zero cell area and compute a bogus grid, so skip the fit entirely until
+  // the panel has real dimensions.
   private fit(): GridSize | null {
+    if (this.root.clientWidth === 0 || this.root.clientHeight === 0) {
+      return null;
+    }
     try {
       this.fitAddon.fit();
     } catch {
@@ -409,8 +430,9 @@ class TerminalPanel implements IContentRenderer {
     return { cols, rows };
   }
 
-  // Refits on a container size change and forwards the new size to the PTY.
-  private syncSize(): void {
+  // The coalesced fit body: refits to the current container size and forwards
+  // the new grid to the PTY. Runs at most once per frame via `fitCoalescer`.
+  private performFit(): void {
     const size = this.fit();
     if (size && this.terminalId !== null) {
       void resizeTerminal(this.terminalId, size.cols, size.rows);
