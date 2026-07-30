@@ -584,6 +584,7 @@ body,
    first column off the panel edge. The fit addon measures this box to pick the
    grid size, so it must be sized (height: 100%) and clip overflow. */
 .vibbi-terminal-panel {
+  position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -595,6 +596,75 @@ body,
 .vibbi-terminal-panel .xterm,
 .vibbi-terminal-panel .terminal {
   height: 100%;
+}
+
+/* Terminal find widget: overlaid top-right, mirroring the editor's find widget
+   (Ctrl+F). Hidden until opened; token-driven so it reads as the same control
+   surface as the rest of the chrome. */
+.vibbi-terminal-find {
+  position: absolute;
+  top: 6px;
+  right: 14px;
+  z-index: 10;
+  display: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--vibbi-overlay);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--vibbi-shadow-overlay);
+  font-size: var(--vibbi-font-size-sm);
+}
+
+.vibbi-terminal-find.is-visible {
+  display: flex;
+}
+
+.vibbi-terminal-find-input {
+  width: 180px;
+  padding: 2px 6px;
+  color: var(--vibbi-fg);
+  background: var(--vibbi-input-bg);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--radius-sm);
+  font-family: var(--vibbi-font-sans);
+  font-size: var(--vibbi-font-size-sm);
+}
+
+.vibbi-terminal-find-input:focus {
+  outline: none;
+  border-color: var(--vibbi-accent);
+}
+
+.vibbi-terminal-find-count {
+  min-width: 56px;
+  color: var(--vibbi-fg-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vibbi-terminal-find-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--vibbi-fg-dim);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.vibbi-terminal-find-btn:hover {
+  color: var(--vibbi-fg);
+  background: var(--vibbi-hover);
+}
+
+.vibbi-terminal-find-btn .codicon {
+  font-size: 14px;
 }
 
 /* Status bar. A hairline (`statusBar.border`, #383838) separates it from the

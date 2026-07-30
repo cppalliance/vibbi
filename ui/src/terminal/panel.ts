@@ -16,8 +16,11 @@ import type {
   IContentRenderer,
 } from "dockview-core";
 import type { UnlistenFn } from "@tauri-apps/api/event";
-import type { IDisposable } from "@xterm/xterm";
+import type { IDisposable, ILink, ILinkProvider } from "@xterm/xterm";
+import type { ISearchOptions } from "@xterm/addon-search";
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
+import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
@@ -29,7 +32,11 @@ import {
   subscribeTerminalData,
   writeTerminal,
 } from "../services/terminal";
+import { openFile } from "../services/editor";
+import { openExternalUrl } from "../services/opener";
 import { anysphereBase, anysphereSyntax } from "../editor/theme";
+import { TerminalFindWidget } from "./findWidget";
+import { findPathLinks } from "./pathLinks";
 import { WriteCoalescer, rafScheduler } from "./writeCoalescer";
 
 // A fitted terminal grid size in character cells.
@@ -44,6 +51,23 @@ const FALLBACK_GRID: GridSize = { cols: 80, rows: 24 };
 // The terminal's default font, used only if the design tokens cannot be read.
 const FALLBACK_FONT_FAMILY = "ui-monospace, Consolas, 'Cascadia Mono', monospace";
 const FALLBACK_FONT_SIZE = 13;
+
+// Search match highlight colours. The addon paints decorations directly (it
+// needs concrete `#RRGGBB` strings, not CSS variables), so these resolve from
+// the same shared Anysphere source as the terminal theme to stay in step with
+// the editor's find widget: matches use the editor selection background, the
+// active match the accent, borders the accent hover.
+const SEARCH_MATCH_BG = "#163761"; // --selection-bg (editor.selectionBackground)
+const SEARCH_OPTIONS: ISearchOptions = {
+  decorations: {
+    matchBackground: SEARCH_MATCH_BG,
+    matchBorder: anysphereBase.accent,
+    matchOverviewRuler: anysphereBase.accent,
+    activeMatchBackground: anysphereBase.accent,
+    activeMatchBorder: anysphereBase.accentHover,
+    activeMatchColorOverviewRuler: anysphereBase.accentHover,
+  },
+};
 
 // Reads a design token (a CSS custom property) off the document root, returning
 // its trimmed value or the empty string when unset. xterm needs concrete
@@ -73,6 +97,10 @@ class TerminalPanel implements IContentRenderer {
   private readonly fitAddon: FitAddon;
   // Batches backend output into one `term.write` per animation frame.
   private readonly coalescer: WriteCoalescer;
+  // Full-buffer search (Ctrl+F find widget) over the terminal scrollback.
+  private readonly search: SearchAddon;
+  private readonly findWidget: TerminalFindWidget;
+  private searchResults: IDisposable | null = null;
 
   // The backend session id, null until `createTerminal` resolves.
   private terminalId: number | null = null;
@@ -128,6 +156,15 @@ class TerminalPanel implements IContentRenderer {
     this.fitAddon = new FitAddon();
     this.term.loadAddon(this.fitAddon);
     this.coalescer = new WriteCoalescer((data) => this.term.write(data), rafScheduler);
+
+    this.search = new SearchAddon();
+    this.term.loadAddon(this.search);
+    this.findWidget = new TerminalFindWidget({
+      onSearch: (query) => this.runSearch(query),
+      onNext: (query) => this.findNext(query),
+      onPrevious: (query) => this.findPrevious(query),
+      onClose: () => this.closeFind(),
+    });
   }
 
   get element(): HTMLElement {
@@ -140,6 +177,39 @@ class TerminalPanel implements IContentRenderer {
     // The WebGL renderer must be loaded after the terminal is mounted so its
     // canvas exists. Matches Cursor/VS Code's `gpuAcceleration: auto` default.
     this.loadWebglRenderer();
+
+    // Links: URLs open in the system browser (never the app webview), file
+    // paths open in the editor. Both activate on Ctrl/Cmd+click like VS Code.
+    this.term.loadAddon(
+      new WebLinksAddon((event, uri) => {
+        if (event.ctrlKey || event.metaKey) {
+          openExternalUrl(uri);
+        }
+      }),
+    );
+    this.term.registerLinkProvider(this.createPathLinkProvider());
+
+    // The find widget overlays the terminal; keep search results in step with
+    // its match-count readout.
+    this.root.appendChild(this.findWidget.element);
+    this.searchResults = this.search.onDidChangeResults((results) =>
+      this.findWidget.setResults(results),
+    );
+
+    // Ctrl+F (Cmd+F on macOS) opens the find widget while the terminal is
+    // focused; returning false stops xterm from treating it as input.
+    this.term.attachCustomKeyEventHandler((event) => {
+      if (
+        event.type === "keydown" &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        (event.key === "f" || event.key === "F")
+      ) {
+        this.findWidget.show();
+        return false;
+      }
+      return true;
+    });
 
     // Forward keystrokes once the session exists; input before then is dropped,
     // and no input can arrive before the user focuses a live terminal.
@@ -200,8 +270,78 @@ class TerminalPanel implements IContentRenderer {
     }
   }
 
+  // Runs an incremental search as the query changes, clearing highlights when
+  // the query is emptied so nothing lingers.
+  private runSearch(query: string): void {
+    if (query.length === 0) {
+      this.search.clearDecorations();
+      this.findWidget.setResults(undefined);
+      return;
+    }
+    this.search.findNext(query, { ...SEARCH_OPTIONS, incremental: true });
+  }
+
+  private findNext(query: string): void {
+    if (query.length > 0) {
+      this.search.findNext(query, SEARCH_OPTIONS);
+    }
+  }
+
+  private findPrevious(query: string): void {
+    if (query.length > 0) {
+      this.search.findPrevious(query, SEARCH_OPTIONS);
+    }
+  }
+
+  // Hides the find widget, clears its highlights, and returns focus to the
+  // terminal so typing resumes immediately.
+  private closeFind(): void {
+    this.findWidget.hide();
+    this.search.clearDecorations();
+    this.term.focus();
+  }
+
+  // Builds the file-path link provider: for each buffer row it runs the pure
+  // parser over the row's text and turns each detected path into a link that
+  // opens the file in the editor (at the line/column when present) on
+  // Ctrl/Cmd+click. Paths are ASCII so character offsets map directly onto
+  // xterm's 1-based columns (start inclusive, end inclusive).
+  private createPathLinkProvider(): ILinkProvider {
+    return {
+      provideLinks: (bufferLineNumber, callback) => {
+        const bufferLine = this.term.buffer.active.getLine(bufferLineNumber - 1);
+        if (!bufferLine) {
+          callback(undefined);
+          return;
+        }
+        const text = bufferLine.translateToString(true);
+        const found = findPathLinks(text);
+        if (found.length === 0) {
+          callback(undefined);
+          return;
+        }
+        const links: ILink[] = found.map((match) => ({
+          text: match.path,
+          range: {
+            start: { x: match.start + 1, y: bufferLineNumber },
+            end: { x: match.end, y: bufferLineNumber },
+          },
+          activate: (event) => {
+            if (event.ctrlKey || event.metaKey) {
+              void openFile(match.path, match.line, match.column);
+            }
+          },
+        }));
+        callback(links);
+      },
+    };
+  }
+
   dispose(): void {
     this.disposed = true;
+    this.searchResults?.dispose();
+    this.searchResults = null;
+    this.findWidget.dispose();
     if (this.terminalId !== null) {
       void closeTerminal(this.terminalId);
       this.terminalId = null;

@@ -6,6 +6,7 @@
 // The decision (`isExternalUrl`) is pure and DOM-free so it is unit tested
 // without a webview; the delegated listener (`installExternalLinkOpener`) mirrors
 // the copy-code delegation, covering every bubble now and after re-render.
+import { openExternalUrl } from "../services/opener";
 
 // Schemes handed to the system browser. Anything else - a relative path,
 // `#anchor`, `?query`, protocol-relative `//host`, or a smuggled scheme like
@@ -29,8 +30,8 @@ export function isExternalUrl(href: string): boolean {
 
 // Wires one delegated click handler under `root` that opens external links in
 // the system browser instead of navigating the app webview. On an external-link
-// click it prevents the in-webview navigation and forwards the URL to the opener
-// plugin, imported lazily so the pure decision above stays independently testable
+// click it prevents the in-webview navigation and forwards the URL to the shared
+// system-browser opener, so the pure decision above stays independently testable
 // and the plugin loads only when a link is actually followed.
 export function installExternalLinkOpener(root: HTMLElement): void {
   root.addEventListener("click", (event) => {
@@ -45,6 +46,6 @@ export function installExternalLinkOpener(root: HTMLElement): void {
       return;
     }
     event.preventDefault();
-    void import("@tauri-apps/plugin-opener").then(({ openUrl }) => openUrl(url));
+    openExternalUrl(url);
   });
 }
