@@ -134,6 +134,11 @@ const chrome = EditorView.theme(
       color: FG,
       backgroundColor: BG,
       height: "100%",
+      // Feed the indentation-markers plugin its colours from design tokens
+      // (it reads these CSS variables), so the guide palette stays
+      // token-driven instead of hard-coded in the extension config.
+      "--indent-marker-bg-color": "var(--editor-indent-guide)",
+      "--indent-marker-active-bg-color": "var(--editor-indent-guide-active)",
     },
     ".cm-scroller": {
       fontFamily: "var(--vibbi-font-mono)",
@@ -151,6 +156,16 @@ const chrome = EditorView.theme(
       },
     ".cm-activeLine": {
       backgroundColor: ACTIVE_LINE,
+    },
+    // Trailing whitespace from `highlightTrailingWhitespace()`, filled faintly
+    // so it reads as "there is trailing space here" without being noisy.
+    ".cm-trailingSpace": {
+      backgroundColor: "var(--editor-trailing-whitespace)",
+    },
+    // Vertical column rulers from `rulers.ts`; the plugin sets each line's
+    // position and height, the token supplies the colour.
+    ".cm-ruler": {
+      borderLeft: "1px solid var(--editor-ruler)",
     },
     ".cm-gutters": {
       backgroundColor: BG,

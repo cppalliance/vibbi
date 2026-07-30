@@ -36,16 +36,19 @@ import {
   highlightActiveLine,
   highlightActiveLineGutter,
   highlightSpecialChars,
+  highlightTrailingWhitespace,
   keymap,
   lineNumbers,
   rectangularSelection,
 } from "@codemirror/view";
+import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 
 import { keywordCompletions } from "./completion";
 import type { EditorDocument } from "./documents";
 import { languageExtension } from "./languageSupport";
 import { selectAllOccurrencesKeymap } from "./multiSelect";
 import { rainbowBrackets } from "./rainbowBrackets";
+import { rulers } from "./rulers";
 import { darkTheme } from "./theme";
 
 // Options for creating a view. `onChange` is called with the new full text
@@ -71,10 +74,22 @@ function baseExtensions(): Extension[] {
     rectangularSelection(),
     crosshairCursor(),
     indentOnInput(),
+    // Vertical indent guides (VS Code `editor.guides.indentation`, on by
+    // default), with the active block highlighted. Colours are supplied by the
+    // `--indent-marker-*` variables set in `theme.ts` from design tokens rather
+    // than hard-coded in this config.
+    indentationMarkers({ highlightActiveBlock: true }),
     bracketMatching(),
     rainbowBrackets(),
     closeBrackets(),
     highlightActiveLine(),
+    // Show trailing whitespace (themed via `--editor-trailing-whitespace`).
+    // Full `highlightWhitespace()` is intentionally omitted: it renders every
+    // space/tab and is heavier than VS Code's default `renderWhitespace`.
+    highlightTrailingWhitespace(),
+    // Vertical column rulers, off by default (empty column list = VS Code
+    // `editor.rulers: []`); wired so a column set is the only change needed.
+    rulers(),
     highlightSelectionMatches(),
     search({ top: true }),
     selectAllOccurrencesKeymap(),

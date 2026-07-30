@@ -152,6 +152,18 @@
   --editor-bracket-match-bg: rgba(var(--base), 0.1);
   --editor-bracket-match-border: rgba(var(--base), 0.35);
 
+  /* --- Editor indent guides, whitespace, and rulers ----------------------
+     Subtle vertical indent guides (VS Code `editor.guides.indentation`, on by
+     default) with a slightly brighter active guide, faint trailing-whitespace
+     fill, and the vertical ruler line colour (VS Code `editorRuler.foreground`).
+     `theme.ts` feeds the first two into the indentation-markers plugin's
+     `--indent-marker-*` CSS variables and styles `.cm-trailingSpace` / `.cm-ruler`
+     from the rest; nothing here is a raw hex in a plugin config. */
+  --editor-indent-guide: #303030;
+  --editor-indent-guide-active: #565656;
+  --editor-trailing-whitespace: rgba(var(--base), 0.15);
+  --editor-ruler: #5a5a5a;
+
   --scrollbar: rgba(103, 103, 103, 0.31);
   --scrollbar-hover: rgba(103, 103, 103, 1);
   --scrollbar-active: rgba(103, 103, 103, 1);
@@ -241,6 +253,12 @@
   --editor-bracket-5: #a1571e;
   --editor-bracket-6: #6f42c1;
   --editor-bracket-unexpected: #b52e31;
+
+  /* Indent guides, whitespace, and rulers tuned for the light surface. */
+  --editor-indent-guide: rgba(var(--base), 0.12);
+  --editor-indent-guide-active: rgba(var(--base), 0.28);
+  --editor-trailing-whitespace: rgba(var(--base), 0.12);
+  --editor-ruler: #d3d3d3;
 
   --scrollbar: rgba(var(--base), 0.16);
   --scrollbar-hover: rgba(var(--base), 0.28);
