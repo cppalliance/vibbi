@@ -168,6 +168,9 @@ const chrome = EditorView.theme(
     ".cm-searchMatch.cm-searchMatch-selected": {
       backgroundColor: SELECTION,
     },
+    ".cm-selectionMatch": {
+      backgroundColor: MATCH_BG,
+    },
     ".cm-panels": {
       backgroundColor: PANEL_BG,
       color: FG,

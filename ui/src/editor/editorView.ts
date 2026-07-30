@@ -24,9 +24,14 @@ import {
   indentOnInput,
 } from "@codemirror/language";
 import { EditorState, type Extension } from "@codemirror/state";
-import { search, searchKeymap } from "@codemirror/search";
+import {
+  highlightSelectionMatches,
+  search,
+  searchKeymap,
+} from "@codemirror/search";
 import {
   EditorView,
+  crosshairCursor,
   drawSelection,
   highlightActiveLine,
   highlightActiveLineGutter,
@@ -39,6 +44,7 @@ import {
 import { keywordCompletions } from "./completion";
 import type { EditorDocument } from "./documents";
 import { languageExtension } from "./languageSupport";
+import { selectAllOccurrencesKeymap } from "./multiSelect";
 import { darkTheme } from "./theme";
 
 // Options for creating a view. `onChange` is called with the new full text
@@ -60,12 +66,16 @@ function baseExtensions(): Extension[] {
     history(),
     foldGutter(),
     drawSelection(),
+    EditorState.allowMultipleSelections.of(true),
     rectangularSelection(),
+    crosshairCursor(),
     indentOnInput(),
     bracketMatching(),
     closeBrackets(),
     highlightActiveLine(),
+    highlightSelectionMatches(),
     search({ top: true }),
+    selectAllOccurrencesKeymap(),
     keymap.of([
       ...closeBracketsKeymap,
       ...defaultKeymap,
