@@ -184,6 +184,11 @@ body,
   padding: 0 var(--vibbi-space-2);
   background: transparent;
   border-bottom: 1px solid var(--activitybar-border);
+  /* Safety net for Bug B: the side bar has a minimum-width constraint that keeps
+     the icon row visible, but if the strip is ever narrower than its icons it
+     scrolls horizontally rather than clipping an icon off-screen and out of
+     reach. */
+  overflow-x: auto;
 }
 
 .vibbi-activitybar-btn {

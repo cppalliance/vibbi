@@ -12,14 +12,32 @@ interface AddPanelCall {
   readonly position?: {
     readonly direction?: string;
     readonly referencePanel?: string;
+    readonly referenceGroup?: string;
+  };
+}
+
+// A group as the recorder models it: an id, the panel handles it holds, and the
+// header/api surface the side-bar configuration touches (hide header, lock,
+// min-width constraint). Only the fields the code under test reads are present.
+interface FakeGroup {
+  readonly id: string;
+  readonly panels: FakePanel[];
+  locked: boolean;
+  readonly header: { hidden: boolean };
+  readonly api: {
+    setConstraints: (constraints: { minimumWidth?: number }) => void;
+    setVisible: (visible: boolean) => void;
+    setSize: (size: { width?: number; height?: number }) => void;
   };
 }
 
 // A live handle dockview would return from addPanel/getPanel: enough of the api
-// surface (id + setActive) for buildDefaultLayout to focus the editor.
+// surface (id + setActive) for buildDefaultLayout to focus the editor, plus the
+// owning group so the editor-group targeting can read `panel.group`.
 interface FakePanel {
   readonly id: string;
   readonly api: { setActive: () => void };
+  readonly group: FakeGroup;
 }
 
 interface RecordingDock {
@@ -29,30 +47,74 @@ interface RecordingDock {
 }
 
 // A recording stand-in for DockviewApi: it captures every addPanel spec and the
-// id of every panel that gets setActive, so the fresh-run composition can be
-// asserted without a real dock. Cast through unknown because a full DockviewApi
-// is impractical to implement and only this subset is exercised (the same
-// pattern SolidPanel.test.ts uses for dockview types).
+// id of every panel that gets setActive, and models just enough grouping for
+// the editor-group targeting (`api.groups`, `panel.group`) to work, so the
+// fresh-run composition can be asserted without a real dock. Cast through
+// unknown because a full DockviewApi is impractical to implement and only this
+// subset is exercised (the same pattern SolidPanel.test.ts uses).
 function createRecordingDock(): RecordingDock {
   const calls: AddPanelCall[] = [];
   const activated: string[] = [];
-  const known = new Set<string>();
-  const handle = (id: string): FakePanel => ({
-    id,
-    api: {
-      setActive: (): void => {
-        activated.push(id);
+  const panels = new Map<string, FakePanel>();
+  const groups: FakeGroup[] = [];
+  let groupSeq = 0;
+
+  // Resolves the group a new panel joins: the referenced panel/group when the
+  // add is `within`, otherwise a freshly created group (matching how dockview
+  // splits create a new group for any non-`within` direction).
+  const resolveGroup = (options: AddPanelCall): FakeGroup => {
+    const position = options.position;
+    if (position?.direction === "within") {
+      if (position.referencePanel) {
+        const ref = panels.get(position.referencePanel);
+        if (ref) {
+          return ref.group;
+        }
+      }
+      if (position.referenceGroup) {
+        const ref = groups.find((group) => group.id === position.referenceGroup);
+        if (ref) {
+          return ref;
+        }
+      }
+    }
+    const group: FakeGroup = {
+      id: `group-${groupSeq++}`,
+      panels: [],
+      locked: false,
+      header: { hidden: false },
+      api: {
+        setConstraints: (): void => {},
+        setVisible: (): void => {},
+        setSize: (): void => {},
       },
-    },
-  });
+    };
+    groups.push(group);
+    return group;
+  };
+
   const fake = {
+    get groups(): FakeGroup[] {
+      return groups;
+    },
     addPanel(options: AddPanelCall): FakePanel {
       calls.push(options);
-      known.add(options.id);
-      return handle(options.id);
+      const group = resolveGroup(options);
+      const panel: FakePanel = {
+        id: options.id,
+        api: {
+          setActive: (): void => {
+            activated.push(options.id);
+          },
+        },
+        group,
+      };
+      group.panels.push(panel);
+      panels.set(options.id, panel);
+      return panel;
     },
     getPanel(id: string): FakePanel | undefined {
-      return known.has(id) ? handle(id) : undefined;
+      return panels.get(id);
     },
   };
   return { api: fake as unknown as DockviewApi, calls, activated };

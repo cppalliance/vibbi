@@ -30,9 +30,13 @@ export const MENUS: readonly Menu[] = [
     label: "File",
     items: [
       { commandId: "file.new" },
+      { commandId: "workspace.addFolder" },
+      { separator: true },
       { commandId: "file.save" },
       { separator: true },
-      { commandId: "workspace.addFolder" },
+      { commandId: "file.closeEditor" },
+      { separator: true },
+      { commandId: "app.exit" },
     ],
   },
   {

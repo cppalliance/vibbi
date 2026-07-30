@@ -14,8 +14,10 @@ import { DocumentStore, type EditorDocument } from "../editor/documents";
 import { revealPosition } from "../editor/editorView";
 import { detectLanguageId, type LanguageId } from "../editor/language";
 import { getDockApi } from "./dock";
+import { editorGroupTarget } from "./editorGroup";
 import { readFile, writeFile } from "./fs";
 import { notifyError, notifyInfo } from "./notifications";
+import { EDITOR_PANEL_PREFIX, isEditorPanelId } from "./panelKind";
 import { basename } from "./path";
 
 // The single open-document model the whole app shares.
@@ -64,14 +66,13 @@ export interface EditorPanelParams {
   readonly title: string;
 }
 
-// The prefix that marks a Dockview panel as an editor tab (as opposed to the
-// terminal/problems/output placeholders).
-const EDITOR_PANEL_PREFIX = "editor:";
-
-// Opens a document as a new editor tab and returns the model entry. The tab is
-// docked into the existing editor group when one is open, else it starts a new
-// group in the center. No-op-safe: without a mounted dock it still updates the
-// model and returns the document (used in tests and non-Tauri previews).
+// Opens a document as a new editor tab and returns the model entry. The tab
+// always joins an editor group (an existing one as a tab, else a fresh center
+// group), never the reserved side bar or chat groups - see editorGroup.ts. It
+// deliberately does NOT rely on the "active" group, which since the side bar
+// and chat moved into the grid can be the tree or the agent. No-op-safe:
+// without a mounted dock it still updates the model and returns the document
+// (used in tests and non-Tauri previews).
 export function openDocument(
   input: Parameters<DocumentStore["open"]>[0] = {},
 ): EditorDocument {
@@ -87,15 +88,12 @@ export function openDocument(
     languageId: doc.languageId,
     title: doc.title,
   };
-  const reference = firstEditorPanelId(api);
   api.addPanel({
     id: panelId,
     component: "editor",
     title: doc.title,
     params: { ...params },
-    position: reference
-      ? { referencePanel: reference, direction: "within" }
-      : undefined,
+    position: editorGroupTarget(api),
   });
   return doc;
 }
@@ -146,17 +144,6 @@ export function attachEditorTracking(api: DockviewApi): () => void {
     activeSub.dispose();
     removeSub.dispose();
   };
-}
-
-// Any currently open editor panel id, or undefined when none is open. Used to
-// dock a new editor tab into the existing editor group.
-function firstEditorPanelId(api: DockviewApi): string | undefined {
-  for (const panelId of panelToDoc.keys()) {
-    if (api.getPanel(panelId)) {
-      return panelId;
-    }
-  }
-  return undefined;
 }
 
 // The panel id currently bound to `docId`, or undefined when none is. The
@@ -256,6 +243,25 @@ export async function saveActiveDocument(): Promise<boolean> {
     console.warn("write_file failed", doc.path, err);
     return false;
   }
+}
+
+// Closes the active editor tab, if the currently active dock panel is one.
+// Returns whether a tab was closed - false when the dock is absent or the
+// active panel is not an editor (e.g. the side bar or a chat tab), so a caller
+// can report "nothing to close". Removing the panel disposes its document via
+// the tab-remove tracking (attachEditorTracking). This is the Close Editor
+// (Ctrl+W) recovery path.
+export function closeActiveEditor(): boolean {
+  const api = getDockApi();
+  if (!api) {
+    return false;
+  }
+  const active = api.activePanel;
+  if (!active || !isEditorPanelId(active.id)) {
+    return false;
+  }
+  api.removePanel(active);
+  return true;
 }
 
 // A built-in sample buffer, opened as an untitled document for demonstration

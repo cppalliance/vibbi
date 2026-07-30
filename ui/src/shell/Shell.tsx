@@ -21,7 +21,7 @@ import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import { setSidebarTitle } from "../services/dock";
-import { newUntitledDocument, saveActiveDocument } from "../services/editor";
+import { closeActiveEditor, newUntitledDocument, saveActiveDocument } from "../services/editor";
 import { initTheme } from "../services/theme";
 import { activeView, showView, toggleSideBar, viewLabel } from "../services/workbench";
 import { formatZoomPercent, initZoom, resetZoom, zoom, zoomIn, zoomOut } from "../services/zoom";
@@ -69,6 +69,9 @@ export default function Shell(): JSX.Element {
       } else if (ctrl && !event.shiftKey && (event.key === "S" || event.key === "s")) {
         event.preventDefault();
         void saveActiveDocument();
+      } else if (ctrl && !event.shiftKey && (event.key === "W" || event.key === "w")) {
+        event.preventDefault();
+        closeActiveEditor();
       } else if (ctrl && (event.key === "=" || event.key === "+")) {
         // `Ctrl+=`, `Ctrl++`, and `Ctrl+Shift+=` (which yields "+" on many
         // layouts) are all the same "zoom in" intent.

@@ -14,7 +14,8 @@ import type {
   IHeaderActionsRenderer,
 } from "dockview-core";
 
-import { isChatPanelId, newChatPanel } from "../services/chat";
+import { newChatPanel } from "../services/chat";
+import { isChatPanelId } from "../services/panelKind";
 
 class ChatHeaderAction implements IHeaderActionsRenderer {
   private readonly root: HTMLElement;

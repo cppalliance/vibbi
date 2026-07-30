@@ -11,9 +11,16 @@ import { buildDefaultLayout } from "./defaultLayout";
 import { createChatHeaderAction } from "./chatHeaderAction";
 import { createComponent } from "./panels";
 import { loadLayout, saveLayout } from "./layout";
-import { addSidebarPanel, hideSidebarHeader, needsSidebarPanel } from "./sidebarPanel";
+import {
+  addSidebarPanel,
+  configureSidebarGroup,
+  hideSidebarHeader,
+  needsSidebarPanel,
+} from "./sidebarPanel";
+import { lockChatGroups } from "../services/chat";
 import { setDockApi } from "../services/dock";
 import { attachEditorTracking } from "../services/editor";
+import { dropRestoredEditorPanels } from "../services/editorGroup";
 
 export default function Dock(): JSX.Element {
   let host!: HTMLDivElement;
@@ -39,18 +46,30 @@ export default function Dock(): JSX.Element {
       if (serialized) {
         try {
           api.fromJSON(serialized);
+          // Editor document CONTENT is not persisted (only the layout is), so a
+          // restored editor tab has no backing buffer and would show as an empty
+          // ghost. Drop persisted editor panels; the user reopens files fresh
+          // (reopening with content is a deferred feature). Done before the side
+          // bar reconcile so a layout of only editors still ends up with the
+          // side bar.
+          dropRestoredEditorPanels(api);
           // A layout persisted before the side bar was dockable has no
           // "sidebar" panel; add it back (fromJSON is synchronous, so the tree
           // is queryable immediately) so a returning user keeps their editors,
           // splits, and terminal and simply gains the docked side bar.
-          // `addSidebarPanel` hides its group tab; for a layout that already had
-          // the panel (persisted before the tab was hidden) re-apply the hide so
-          // the restored side bar has no closable tab either.
+          // `addSidebarPanel` hides its group tab and configures it; for a
+          // layout that already had the panel (persisted before the tab was
+          // hidden) re-apply the hide and the lock/min-width so the restored
+          // side bar has no closable tab and cannot be over-narrowed.
           if (needsSidebarPanel(api.panels.map((panel) => panel.id))) {
             addSidebarPanel(api);
           } else {
             hideSidebarHeader(api);
+            configureSidebarGroup(api);
           }
+          // Lock every restored chat group so a dragged editor tab cannot land
+          // among the agent conversations.
+          lockChatGroups(api);
           return;
         } catch (err) {
           console.warn("failed to restore layout; using defaults", err);

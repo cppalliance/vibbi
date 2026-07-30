@@ -16,6 +16,11 @@ export const SIDEBAR_PANEL_ID = "sidebar";
 // 240 matches the plan's target).
 export const SIDEBAR_INITIAL_WIDTH = 240;
 
+// The side bar's minimum docked width in CSS pixels. Enough for the horizontal
+// activity-bar strip (6 icons ~34px each) so narrowing the side bar can never
+// clip an icon off-screen. Applied as a Dockview group constraint.
+export const SIDEBAR_MIN_WIDTH = 180;
+
 // Which body the side bar renders for a given activity-bar view. Views without a
 // real implementation yet ("scm", "run") fall back to a placeholder.
 export type SideBarViewKind = "explorer" | "search" | "placeholder";
@@ -71,6 +76,24 @@ export function addSidebarPanel(api: DockviewApi): void {
     position: { direction: "left" },
   });
   hideSidebarHeader(api);
+  configureSidebarGroup(api);
+}
+
+// Locks the side bar's group and clamps its minimum width. Locking (dockview-
+// core 7.0.4: `group.locked = true`) disables the group's center/tab drop
+// zones so a dragged editor tab can never land in the tree; programmatic adds
+// and the Ctrl+B toggle are unaffected. The minimum-width constraint stops the
+// resize sash from shrinking the side bar below the activity-bar icon row (Bug
+// B). Applied when the panel is created and re-applied on the restore reconcile
+// in Dock.tsx (constraints and lock are not part of the serialized layout).
+// No-op when the panel is absent (unit test or non-Tauri preview).
+export function configureSidebarGroup(api: DockviewApi): void {
+  const group = api.getPanel(SIDEBAR_PANEL_ID)?.group;
+  if (!group) {
+    return;
+  }
+  group.locked = true;
+  group.api.setConstraints({ minimumWidth: SIDEBAR_MIN_WIDTH });
 }
 
 // Hides the side-bar group's tab/header (its `.dv-tabs-and-actions-container`).

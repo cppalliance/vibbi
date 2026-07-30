@@ -2,6 +2,8 @@
 // it. Each command is a thin adapter from a name to a service call, so the
 // palette, keybindings, and menus all invoke the same tested handlers. Add new
 // user-facing actions here.
+import { getCurrentWindow } from "@tauri-apps/api/window";
+
 import { commands as ipc } from "../bindings";
 import { openBrowserPanel } from "../services/browser";
 import { newChatPanel } from "../services/chat";
@@ -9,6 +11,7 @@ import { notifyInfo } from "../services/notifications";
 import { resetLayout, focusPanel } from "../services/dock";
 import {
   SAMPLE_DOCUMENTS,
+  closeActiveEditor,
   newUntitledDocument,
   openSample,
   saveActiveDocument,
@@ -81,6 +84,25 @@ export function registerBuiltinCommands(): void {
       keybinding: "Ctrl+S",
       run: () => {
         void saveActiveDocument();
+      },
+    },
+    {
+      id: "file.closeEditor",
+      title: "Close Editor",
+      category: "File",
+      keybinding: "Ctrl+W",
+      run: () => {
+        if (!closeActiveEditor()) {
+          notifyInfo("No editor tab to close");
+        }
+      },
+    },
+    {
+      id: "app.exit",
+      title: "Exit",
+      category: "File",
+      run: () => {
+        void getCurrentWindow().close();
       },
     },
     {

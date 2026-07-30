@@ -8,6 +8,7 @@ import type { DockviewApi } from "dockview-core";
 
 import { commands, events, type ChatConfig, type ChatDelta, type ChatMessage } from "../bindings";
 import { getDockApi } from "./dock";
+import { CHAT_PANEL_PREFIX, isChatPanelId } from "./panelKind";
 
 // The single conversation this slice supports. A later milestone can key panels
 // by distinct conversation ids; the wiring already filters events by this.
@@ -105,15 +106,6 @@ export async function subscribeChatDelta(
 // shared; only the panel IDS differ (`chat-<n>`), so one registered renderer
 // backs every conversation tab.
 const CHAT_COMPONENT = "chat";
-// Prefix marking a panel id as a chat tab, so the chat group's tabs can be
-// enumerated from `api.panels` by id.
-const CHAT_ID_PREFIX = "chat-";
-
-// Whether a panel id belongs to a chat tab. Shared with the dock's group header
-// action so the "New Chat" affordance is shown only on the chat group.
-export function isChatPanelId(id: string): boolean {
-  return id.startsWith(CHAT_ID_PREFIX);
-}
 
 // The next unused chat panel id given every existing panel id. Pure so a chat
 // restored from the persisted layout is counted and never reissued: the new id
@@ -126,20 +118,35 @@ export function nextChatId(existingIds: string[]): string {
     if (id === "chat") {
       continue;
     }
-    if (!id.startsWith(CHAT_ID_PREFIX)) {
+    if (!id.startsWith(CHAT_PANEL_PREFIX)) {
       continue;
     }
-    const n = Number(id.slice(CHAT_ID_PREFIX.length));
+    const n = Number(id.slice(CHAT_PANEL_PREFIX.length));
     if (Number.isInteger(n) && n > max) {
       max = n;
     }
   }
-  return `${CHAT_ID_PREFIX}${max + 1}`;
+  return `${CHAT_PANEL_PREFIX}${max + 1}`;
 }
 
 // The ids of the panels that are chat tabs, in dock order.
 function chatPanelIds(api: DockviewApi): string[] {
   return api.panels.map((panel) => panel.id).filter(isChatPanelId);
+}
+
+// Locks every group that holds a chat tab so no panel can be dropped into it
+// (dockview-core 7.0.4: `group.locked = true` disables the center/tab drop
+// zones). This keeps a dragged editor tab from ever landing among the agent
+// conversations and mixing code with chat. Programmatic tab adds (newChatPanel,
+// the header "+") and the side bar toggle are unaffected by the lock, since
+// `addPanel` never consults `locked`. Called after each chat tab is created and
+// on the restore reconcile in Dock.tsx. No-op outside a mounted dock.
+export function lockChatGroups(api: DockviewApi): void {
+  for (const group of api.groups) {
+    if (group.panels.some((panel) => isChatPanelId(panel.id))) {
+      group.locked = true;
+    }
+  }
 }
 
 // Opens the chat group docked on the right, or reveals it if already open.
@@ -168,6 +175,7 @@ export function openChatPanel(): string | null {
     initialWidth: 360,
     position: { direction: "right" },
   });
+  lockChatGroups(api);
   panel.api.setActive();
   return id;
 }
@@ -193,6 +201,7 @@ export function newChatPanel(): string | null {
       ? { position: { referencePanel: referenceId, direction: "within" } }
       : { initialWidth: 360, position: { direction: "right" } }),
   });
+  lockChatGroups(api);
   panel.api.setActive();
   return id;
 }
