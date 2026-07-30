@@ -21,9 +21,23 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 use tauri_specta::Event;
-use vibbi_pty::{PtySession, ShellConfig};
+use vibbi_pty::PtySession;
 
 use crate::MAIN_WINDOW_LABEL;
+
+/// A shell profile offered to the frontend's terminal profile picker.
+///
+/// Carries only the stable `id` (sent back to [`terminal_create`] to launch the
+/// profile) and the display `label`; the program and arguments that actually
+/// spawn the shell stay in the backend and are resolved from the id at create
+/// time, so the frontend never needs a shell path.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub(crate) struct TerminalProfile {
+    /// The stable identifier, e.g. `"pwsh"` or `"cmd"`.
+    id: String,
+    /// The display label, e.g. `"PowerShell 7"`.
+    label: String,
+}
 
 /// A chunk of a terminal's output, emitted to the frontend as a typed event.
 ///
@@ -82,11 +96,39 @@ fn lock_poisoned() -> String {
     "terminal state lock was poisoned".to_owned()
 }
 
-/// Creates a PTY session running the default shell, sized `cols` by `rows`, and
-/// returns its id.
+/// Lists the shell profiles the terminal can launch, in display order.
 ///
-/// The shell spawn runs on a blocking thread so the async foreground is never
-/// blocked. Output bytes stream to the frontend as [`TERMINAL_DATA_EVENT`],
+/// The list is what the frontend's profile picker offers; each entry's `id` is
+/// passed back to [`terminal_create`] to launch that profile. On Windows this is
+/// the set of installed shells (PowerShell 7, Windows PowerShell, Command Prompt,
+/// Git Bash, WSL); on other platforms it is the single default shell.
+///
+/// # Errors
+/// Currently infallible, but returns `Result<_, String>` so the IPC contract
+/// stays stable if profile enumeration grows a real failure mode.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "IPC commands return Result by contract; a failure mode may arrive later"
+)]
+pub(crate) fn terminal_list_profiles() -> Result<Vec<TerminalProfile>, String> {
+    Ok(vibbi_pty::available_profiles()
+        .into_iter()
+        .map(|profile| TerminalProfile {
+            id: profile.id,
+            label: profile.label,
+        })
+        .collect())
+}
+
+/// Creates a PTY session sized `cols` by `rows` and returns its id.
+///
+/// `profile_id` selects which shell profile launches: `None` (or an id that
+/// matches no available profile) uses the platform default shell, matching the
+/// prior behavior; a known id (from [`terminal_list_profiles`]) launches that
+/// profile. The shell spawn runs on a blocking thread so the async foreground is
+/// never blocked. Output bytes stream to the frontend as [`TerminalOutput`],
 /// targeted at the `main` webview only.
 ///
 /// # Errors
@@ -99,11 +141,13 @@ pub(crate) async fn terminal_create(
     state: State<'_, TerminalManager>,
     cols: u16,
     rows: u16,
+    profile_id: Option<String>,
 ) -> Result<u64, String> {
     let id = state.allocate_id();
     let emit_app = app.clone();
+    let shell = vibbi_pty::shell_for_profile(profile_id.as_deref());
     let session = tauri::async_runtime::spawn_blocking(move || {
-        PtySession::spawn(&ShellConfig::default(), cols, rows, move |data| {
+        PtySession::spawn(&shell, cols, rows, move |data| {
             let _ = TerminalOutput { id, data }.emit_to(&emit_app, MAIN_WINDOW_LABEL);
         })
     })

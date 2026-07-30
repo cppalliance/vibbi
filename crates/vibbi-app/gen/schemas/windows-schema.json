@@ -531,6 +531,12 @@
           "markdownDescription": "Enables the terminal_create command without any pre-configured scope."
         },
         {
+          "description": "Enables the terminal_list_profiles command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-terminal-list-profiles",
+          "markdownDescription": "Enables the terminal_list_profiles command without any pre-configured scope."
+        },
+        {
           "description": "Enables the terminal_resize command without any pre-configured scope.",
           "type": "string",
           "const": "allow-terminal-resize",
@@ -733,6 +739,12 @@
           "type": "string",
           "const": "deny-terminal-create",
           "markdownDescription": "Denies the terminal_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the terminal_list_profiles command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-terminal-list-profiles",
+          "markdownDescription": "Denies the terminal_list_profiles command without any pre-configured scope."
         },
         {
           "description": "Denies the terminal_resize command without any pre-configured scope.",

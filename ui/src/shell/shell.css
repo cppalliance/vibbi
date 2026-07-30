@@ -1058,6 +1058,7 @@ body,
    the glyph is vertically centered; it is hidden (via the `hidden` attribute)
    for every other group, so no empty box shows elsewhere. */
 .vibbi-tab-header-actions {
+  position: relative;
   display: flex;
   align-items: center;
   height: 100%;
@@ -1091,6 +1092,82 @@ body,
 
 .vibbi-tab-new-action .codicon {
   font-size: 16px;
+}
+
+/* The profile-dropdown caret sitting beside a terminal group's "+": a narrow
+   chevron that opens the shell-profile menu. Hidden (via the `hidden` attribute)
+   for kinds with no profile menu, so a chat group shows only its "+". */
+.vibbi-tab-profile-caret {
+  width: 16px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--vibbi-radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.vibbi-tab-profile-caret[hidden] {
+  display: none;
+}
+
+.vibbi-tab-profile-caret:hover,
+.vibbi-tab-profile-caret[aria-expanded="true"] {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.vibbi-tab-profile-caret .codicon {
+  font-size: 12px;
+}
+
+/* The shell-profile dropdown, anchored under the caret. Mirrors the app menu
+   dropdown surface so it reads as one menu system across the shell. */
+.vibbi-tab-profile-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 1200;
+  min-width: 180px;
+  padding: var(--vibbi-space-1) 0;
+  background: var(--vibbi-overlay);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--vibbi-radius-md);
+  box-shadow: var(--vibbi-shadow-menu);
+}
+
+.vibbi-tab-profile-menu[hidden] {
+  display: none;
+}
+
+.vibbi-tab-profile-item {
+  display: block;
+  width: 100%;
+  padding: 5px 14px;
+  background: transparent;
+  border: none;
+  color: var(--vibbi-fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vibbi-tab-profile-item:hover,
+.vibbi-tab-profile-item:focus,
+.vibbi-tab-profile-item:focus-visible {
+  background: var(--vibbi-selected);
+  outline: none;
+}
+
+.vibbi-tab-profile-empty {
+  padding: 5px 14px;
+  color: var(--vibbi-fg-dim);
+  font-size: var(--vibbi-font-size-xs);
+  white-space: nowrap;
 }
 
 /* Overlay scrollbars, app-wide (WebKit): no track or arrows, a thin translucent

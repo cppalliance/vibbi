@@ -9,7 +9,7 @@
 import { type UnlistenFn } from "@tauri-apps/api/event";
 import type { DockviewApi } from "dockview-core";
 
-import { commands, events } from "../bindings";
+import { commands, events, type TerminalProfile } from "../bindings";
 import { getDockApi } from "./dock";
 import {
   LEGACY_TERMINAL_PANEL_ID,
@@ -20,13 +20,45 @@ import {
 
 // Creates a PTY session sized `cols` by `rows`, returning its id, or null when
 // the backend is unavailable (a non-Tauri preview) or the shell fails to spawn.
-export async function createTerminal(cols: number, rows: number): Promise<number | null> {
+// `profileId` selects the shell profile to launch; omit it (or pass an unknown
+// id) to launch the platform default shell.
+export async function createTerminal(
+  cols: number,
+  rows: number,
+  profileId?: string,
+): Promise<number | null> {
   try {
-    return await commands.terminalCreate(cols, rows);
+    return await commands.terminalCreate(cols, rows, profileId ?? null);
   } catch (err) {
     console.warn("terminal_create failed", err);
     return null;
   }
+}
+
+// The Dockview panel-param key carrying the chosen profile id from the "+"
+// dropdown into a terminal panel's renderer, where it is passed to
+// `createTerminal`. Kept here so the writer (this service) and the reader (the
+// panel renderer) share one source of truth.
+export const TERMINAL_PROFILE_PARAM = "profileId";
+
+// The available shell profiles, loaded once and cached. A failed load (a
+// non-Tauri preview, or a transient backend error) resolves to an empty list and
+// clears the cache so a later call can retry. Concurrent callers share the one
+// in-flight request.
+let profilesPromise: Promise<TerminalProfile[]> | null = null;
+
+// Loads the shell profiles the terminal can launch (PowerShell, cmd, Git Bash,
+// WSL on Windows; the default shell elsewhere), for the profile picker.
+export async function loadTerminalProfiles(): Promise<TerminalProfile[]> {
+  if (!profilesPromise) {
+    profilesPromise = commands.terminalListProfiles().catch((err: unknown) => {
+      console.warn("terminal_list_profiles failed", err);
+      // Drop the cache so a later open retries rather than sticking on empty.
+      profilesPromise = null;
+      return [] as TerminalProfile[];
+    });
+  }
+  return profilesPromise;
 }
 
 // Writes `data` (keystrokes or control sequences) to terminal `id`.
@@ -113,7 +145,7 @@ export function lockTerminalGroups(api: DockviewApi): void {
 // renderer creates its OWN backend PTY, so every tab is a distinct session. The
 // id is allocated from the max existing `terminal-<n>` so a restored tab is
 // never collided with. Returns the new panel id.
-function addTerminalTab(api: DockviewApi): string {
+function addTerminalTab(api: DockviewApi, profileId?: string): string {
   const id = nextTerminalId(api.panels.map((panel) => panel.id));
   const referenceId = terminalPanelIds(api)[0];
   const editorId = api.panels.find((panel) => isEditorPanelId(panel.id))?.id;
@@ -127,6 +159,7 @@ function addTerminalTab(api: DockviewApi): string {
     id,
     component: TERMINAL_COMPONENT,
     title: "Terminal",
+    ...(profileId !== undefined ? { params: { [TERMINAL_PROFILE_PARAM]: profileId } } : {}),
     ...(position ? { position } : {}),
   });
   lockTerminalGroups(api);
@@ -156,14 +189,15 @@ export function openTerminalPanel(): string | null {
 
 // Always adds a NEW terminal as a tab in the terminal group and activates it.
 // When no terminal group exists yet it creates the first one (like the create
-// path in `openTerminalPanel`). Returns the new panel id, or null when the dock
-// is not mounted. Mirrors `newChatPanel`.
-export function newTerminalPanel(): string | null {
+// path in `openTerminalPanel`). `profileId` picks the shell profile to launch;
+// omit it to launch the default profile. Returns the new panel id, or null when
+// the dock is not mounted. Mirrors `newChatPanel`.
+export function newTerminalPanel(profileId?: string): string | null {
   const api = getDockApi();
   if (!api) {
     return null;
   }
-  return addTerminalTab(api);
+  return addTerminalTab(api, profileId);
 }
 
 // Opens a new terminal as a split beside the active terminal: a new group to the

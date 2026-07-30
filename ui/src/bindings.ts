@@ -271,18 +271,33 @@ export const commands = {
 	 */
 	browserScreenshot: (panelId: string) => __TAURI_INVOKE<string>("browser_screenshot", { panelId }),
 	/**
-	 *  Creates a PTY session running the default shell, sized `cols` by `rows`, and
-	 *  returns its id.
+	 *  Lists the shell profiles the terminal can launch, in display order.
 	 * 
-	 *  The shell spawn runs on a blocking thread so the async foreground is never
-	 *  blocked. Output bytes stream to the frontend as [`TERMINAL_DATA_EVENT`],
+	 *  The list is what the frontend's profile picker offers; each entry's `id` is
+	 *  passed back to [`terminal_create`] to launch that profile. On Windows this is
+	 *  the set of installed shells (PowerShell 7, Windows PowerShell, Command Prompt,
+	 *  Git Bash, WSL); on other platforms it is the single default shell.
+	 * 
+	 *  # Errors
+	 *  Currently infallible, but returns `Result<_, String>` so the IPC contract
+	 *  stays stable if profile enumeration grows a real failure mode.
+	 */
+	terminalListProfiles: () => __TAURI_INVOKE<TerminalProfile[]>("terminal_list_profiles"),
+	/**
+	 *  Creates a PTY session sized `cols` by `rows` and returns its id.
+	 * 
+	 *  `profile_id` selects which shell profile launches: `None` (or an id that
+	 *  matches no available profile) uses the platform default shell, matching the
+	 *  prior behavior; a known id (from [`terminal_list_profiles`]) launches that
+	 *  profile. The shell spawn runs on a blocking thread so the async foreground is
+	 *  never blocked. Output bytes stream to the frontend as [`TerminalOutput`],
 	 *  targeted at the `main` webview only.
 	 * 
 	 *  # Errors
 	 *  Returns a message if the shell cannot be spawned, the blocking task fails,
 	 *  or the state lock is poisoned.
 	 */
-	terminalCreate: (cols: number, rows: number) => __TAURI_INVOKE<number>("terminal_create", { cols, rows }),
+	terminalCreate: (cols: number, rows: number, profileId: string | null) => __TAURI_INVOKE<number>("terminal_create", { cols, rows, profileId }),
 	/**
 	 *  Writes `data` to terminal `id` as shell input.
 	 * 
@@ -689,6 +704,21 @@ export type TerminalOutput = {
 	id: number,
 	/**  The raw output bytes (not guaranteed to fall on UTF-8 boundaries). */
 	data: number[],
+};
+
+/**
+ *  A shell profile offered to the frontend's terminal profile picker.
+ * 
+ *  Carries only the stable `id` (sent back to [`terminal_create`] to launch the
+ *  profile) and the display `label`; the program and arguments that actually
+ *  spawn the shell stay in the backend and are resolved from the id at create
+ *  time, so the frontend never needs a shell path.
+ */
+export type TerminalProfile = {
+	/**  The stable identifier, e.g. `"pwsh"` or `"cmd"`. */
+	id: string,
+	/**  The display label, e.g. `"PowerShell 7"`. */
+	label: string,
 };
 
 /**

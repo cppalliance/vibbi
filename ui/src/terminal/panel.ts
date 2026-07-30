@@ -27,6 +27,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 
 import {
+  TERMINAL_PROFILE_PARAM,
   closeTerminal,
   createTerminal,
   resizeTerminal,
@@ -108,6 +109,9 @@ class TerminalPanel implements IContentRenderer {
 
   // The backend session id, null until `createTerminal` resolves.
   private terminalId: number | null = null;
+  // The shell profile this panel launches, from its Dockview params; undefined
+  // launches the platform default shell.
+  private profileId: string | undefined = undefined;
   // Output chunks that arrived before the id was known, flushed once it is.
   private pending: Array<{ id: number; data: Uint8Array }> = [];
 
@@ -183,7 +187,13 @@ class TerminalPanel implements IContentRenderer {
     return this.root;
   }
 
-  init(_params: GroupPanelPartInitParameters): void {
+  init(params: GroupPanelPartInitParameters): void {
+    // The chosen shell profile rides in on the panel params (set by the "+"
+    // dropdown); a restored or default terminal carries none and launches the
+    // default shell.
+    const rawProfile: unknown = params.params?.[TERMINAL_PROFILE_PARAM];
+    this.profileId = typeof rawProfile === "string" ? rawProfile : undefined;
+
     this.term.open(this.root);
 
     // The WebGL renderer must be loaded after the terminal is mounted so its
@@ -381,7 +391,7 @@ class TerminalPanel implements IContentRenderer {
   // output. Handles the panel being disposed before creation resolves.
   private start(): void {
     const size = this.fit() ?? FALLBACK_GRID;
-    void createTerminal(size.cols, size.rows).then((id) => {
+    void createTerminal(size.cols, size.rows, this.profileId).then((id) => {
       if (id === null) {
         return;
       }

@@ -31,17 +31,6 @@ export function resetLayout(): void {
   buildDefaultLayout(api);
 }
 
-// Activates the panel with `id`, bringing its tab to the front. Returns whether
-// the panel was found.
-export function focusPanel(id: string): boolean {
-  const panel = api?.getPanel(id);
-  if (!panel) {
-    return false;
-  }
-  panel.api.setActive();
-  return true;
-}
-
 // Hides or shows the docked side bar without destroying it. Toggling the panel's
 // GROUP visibility (dockview-core 7.0.4) preserves the Explorer's state and the
 // side bar's width across hides, unlike a remove/re-add. No-op when the dock or

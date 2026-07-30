@@ -363,6 +363,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             browser::browser_click,
             browser::browser_type,
             browser::browser_screenshot,
+            terminal::terminal_list_profiles,
             terminal::terminal_create,
             terminal::terminal_write,
             terminal::terminal_resize,
@@ -487,7 +488,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 34] = [
+    const ALL_COMMANDS: [&str; 35] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -514,6 +515,7 @@ mod tests {
         "browser_click",
         "browser_type",
         "browser_screenshot",
+        "terminal_list_profiles",
         "terminal_create",
         "terminal_write",
         "terminal_resize",

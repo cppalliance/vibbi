@@ -32,6 +32,7 @@ fn main() {
             "browser_click",
             "browser_type",
             "browser_screenshot",
+            "terminal_list_profiles",
             "terminal_create",
             "terminal_write",
             "terminal_resize",
