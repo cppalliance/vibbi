@@ -32,6 +32,7 @@ import {
   type ConversationState,
   type Message,
 } from "./conversation";
+import { installExternalLinkOpener } from "./links";
 import { installCodeCopy, renderMarkdownHighlighted } from "./markdown";
 import { createStreamController, detectSanitizerBreach, type StreamController } from "./streaming";
 import { isAtBottom, shouldFollow } from "./scroll";
@@ -128,6 +129,9 @@ class ChatPanel implements IContentRenderer {
     // Delegated copy-code handler for the Shiki code blocks rendered into the
     // transcript; one listener covers every bubble, now and after re-render.
     installCodeCopy(this.transcript);
+    // Under the Tauri CSP an external link must not navigate the app webview:
+    // one delegated listener routes external-link clicks to the system browser.
+    installExternalLinkOpener(this.transcript);
 
     const composerWrap = document.createElement("form");
     composerWrap.className = "vibbi-chat-composer";

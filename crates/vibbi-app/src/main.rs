@@ -425,6 +425,10 @@ fn run() -> tauri::Result<()> {
         // browser child webviews still reach nothing.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // Routes external chat links to the system browser (opener command),
+        // reachable only from the `main`-scoped capability like every other
+        // command, so the isolated browser child webviews still reach nothing.
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             // Register the typed events before anything can emit one.
