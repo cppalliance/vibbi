@@ -172,9 +172,9 @@ body,
 
 /* Activity bar: a horizontal strip of icon buttons pinned to the top of the
    Primary Side Bar (Cursor's default puts the activity bar above the side-bar
-   tree, not as a vertical far-left rail). It sits flush on the chrome surface
-   with a hairline under it; it stays a fixed-height row while the side-bar body
-   below grows. */
+   tree, not as a vertical far-left rail). Cursor's top strip is a compact,
+   transparent row: the chrome shows through and a single hairline
+   (`sideBarActivityBarTop.border`) separates it from the view content below. */
 .vibbi-activitybar {
   flex: 0 0 auto;
   display: flex;
@@ -182,8 +182,8 @@ body,
   align-items: center;
   gap: var(--vibbi-space-1);
   padding: 0 var(--vibbi-space-2);
-  background: var(--bg-chrome);
-  border-bottom: 1px solid var(--vibbi-border);
+  background: transparent;
+  border-bottom: 1px solid var(--activitybar-border);
 }
 
 .vibbi-activitybar-btn {
@@ -191,7 +191,7 @@ body,
   height: var(--tab-height);
   display: grid;
   place-items: center;
-  color: var(--vibbi-fg-dim);
+  color: var(--activitybar-inactive-foreground);
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
@@ -201,18 +201,22 @@ body,
 /* Activity-bar glyphs are Codicons; color inherits the button's token-driven
    color (Codicons paint with currentColor). */
 .vibbi-activitybar-btn .codicon {
-  font-size: 18px;
+  font-size: 16px;
 }
 
+/* Top mode shows only a tooltip on hover (Cursor/VS Code declined a hover
+   background/border for the horizontal strip); the glyph just brightens to the
+   active foreground. */
 .vibbi-activitybar-btn:hover {
-  color: var(--vibbi-fg);
+  color: var(--activitybar-foreground);
 }
 
-/* Active view: the glyph goes full-strength (primary text) and a 2px accent
-   underline marks it, matching Cursor's horizontal activity strip. */
+/* Active view: the glyph goes full-strength and a 2px underline marks it. The
+   underline is the activity-bar foreground (`activityBarTop.activeBorder`
+   defaults to the foreground), not the accent, matching Cursor's top strip. */
 .vibbi-activitybar-btn.active {
-  color: var(--text-primary);
-  border-bottom-color: var(--accent);
+  color: var(--activitybar-foreground);
+  border-bottom-color: var(--activitybar-active-border);
 }
 
 /* Primary side bar. It now lives inside a Dockview panel (the `.vibbi-solid-panel`
@@ -573,7 +577,8 @@ body,
   height: 100%;
 }
 
-/* Status bar */
+/* Status bar. A hairline (`statusBar.border`, #383838) separates it from the
+   body above, matching Cursor. */
 .vibbi-statusbar {
   display: flex;
   align-items: center;
@@ -581,6 +586,7 @@ body,
   padding: 0 12px;
   background: var(--vibbi-statusbar);
   color: var(--vibbi-statusbar-fg);
+  border-top: 1px solid var(--vibbi-statusbar-border);
   font-size: var(--vibbi-font-size-sm);
   user-select: none;
 }
@@ -938,11 +944,13 @@ body,
   --dv-floating-border: 1px solid var(--border-subtle);
 }
 
-/* 1px accent top border on the active (visible) tab, in both active and inactive
-   groups; the close affordance and tab hover use the token washes. */
+/* Active editor tab top border, in both active and inactive groups. Cursor
+   marks the active tab with a top bar in `tab.activeBorderTop` (#d6d6dd), not
+   the accent; rendered as an inset top box-shadow so tab metrics are untouched.
+   Scoped to `.dv-active-tab` (dockview-core 7.0.4) so other tabs are unaffected. */
 .dockview-theme-abyss .dv-groupview > .dv-tabs-and-actions-container .dv-tabs-container > .dv-tab.dv-active-tab {
   position: relative;
-  box-shadow: inset 0 1px 0 0 var(--accent);
+  box-shadow: inset 0 1px 0 0 var(--tab-active-border-top);
 }
 
 .dockview-theme-abyss .dv-tab:hover {

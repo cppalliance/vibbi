@@ -127,7 +127,6 @@
   --border-subtle: #383838;
   --hover-bg: #2a282a;
   --selection-bg: #163761;
-  --focus-ring: transparent;
 
   --accent: #228df2;
   --accent-hover: #359dff;
@@ -196,7 +195,7 @@
 }
 
 /* Light theme: overrides only the color tokens. A readable, low-chrome light
-   scheme; the Nord accent is darkened so it reads on white. */
+   scheme; the accent is darkened so it reads on white. */
 :root[data-theme="light"] {
   --base: 24, 24, 24;
 
@@ -212,7 +211,6 @@
   --border-subtle: rgba(var(--base), 0.10);
   --hover-bg: rgba(var(--base), 0.06);
   --selection-bg: rgba(129, 161, 193, 0.22);
-  --focus-ring: rgba(var(--base), 0.18);
 
   --accent: #4c7899;
   --accent-hover: #5983a3;
