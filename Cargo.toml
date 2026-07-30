@@ -73,6 +73,17 @@ specta-typescript = { version = "0.0.12" }
 webview2-com = "0.38"
 windows = "0.61"
 
+# Release profile tuned for a shipped desktop binary: size-biased optimization,
+# full link-time optimization, and a single codegen unit trade compile time for a
+# smaller, faster binary; `strip` drops debug symbols. `panic` is left at the
+# default unwind on purpose so a panic inside one command aborts that call rather
+# than the whole long-running editor process.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 unreachable_pub = "warn"
