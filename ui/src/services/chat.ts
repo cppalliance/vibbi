@@ -109,6 +109,12 @@ const CHAT_COMPONENT = "chat";
 // enumerated from `api.panels` by id.
 const CHAT_ID_PREFIX = "chat-";
 
+// Whether a panel id belongs to a chat tab. Shared with the dock's group header
+// action so the "New Chat" affordance is shown only on the chat group.
+export function isChatPanelId(id: string): boolean {
+  return id.startsWith(CHAT_ID_PREFIX);
+}
+
 // The next unused chat panel id given every existing panel id. Pure so a chat
 // restored from the persisted layout is counted and never reissued: the new id
 // is `chat-<max(existing chat-<k>) + 1>`, starting at `chat-1`. The legacy
@@ -133,7 +139,7 @@ export function nextChatId(existingIds: string[]): string {
 
 // The ids of the panels that are chat tabs, in dock order.
 function chatPanelIds(api: DockviewApi): string[] {
-  return api.panels.map((panel) => panel.id).filter((id) => id.startsWith(CHAT_ID_PREFIX));
+  return api.panels.map((panel) => panel.id).filter(isChatPanelId);
 }
 
 // Opens the chat group docked on the right, or reveals it if already open.

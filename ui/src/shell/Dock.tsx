@@ -8,6 +8,7 @@ import { onCleanup, onMount, type JSX } from "solid-js";
 import "dockview-core/dist/styles/dockview.css";
 
 import { buildDefaultLayout } from "./defaultLayout";
+import { createChatHeaderAction } from "./chatHeaderAction";
 import { createComponent } from "./panels";
 import { loadLayout, saveLayout } from "./layout";
 import { addSidebarPanel, hideSidebarHeader, needsSidebarPanel } from "./sidebarPanel";
@@ -21,6 +22,10 @@ export default function Dock(): JSX.Element {
     const api: DockviewApi = createDockview(host, {
       theme: themeAbyss,
       createComponent,
+      // A Cursor-style "+" in the chat group's tab bar. The factory runs per
+      // group; the renderer shows the button only for the group holding the
+      // chat tabs (see chatHeaderAction.ts).
+      createRightHeaderActionComponent: createChatHeaderAction,
     });
 
     // Publish the live api so commands (reset layout, focus panel) can act on it.

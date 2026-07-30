@@ -962,6 +962,45 @@ body,
   background-color: var(--bg-chrome);
 }
 
+/* Chat group's right-header "New Chat" action: a Cursor-style "+" that sits at
+   the end of the chat tab bar. The container fills the tab-strip height so the
+   glyph is vertically centered; it is hidden (via the `hidden` attribute) for
+   every non-chat group, so no empty box shows elsewhere. */
+.vibbi-chat-header-actions {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 var(--vibbi-space-1);
+}
+
+/* The renderer sets `hidden` on non-chat groups; a display rule would otherwise
+   beat the UA [hidden] rule and leak the "+" onto every group's tab bar. */
+.vibbi-chat-header-actions[hidden] {
+  display: none;
+}
+
+.vibbi-chat-new-action {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--vibbi-radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.vibbi-chat-new-action:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.vibbi-chat-new-action .codicon {
+  font-size: 16px;
+}
+
 /* Overlay scrollbars, app-wide (WebKit): no track or arrows, a thin translucent
    slider that darkens on hover/active. Tokens keep it in step with the theme. */
 * {
