@@ -273,6 +273,30 @@
           "markdownDescription": "Enables the browser_type command without any pre-configured scope."
         },
         {
+          "description": "Enables the chat_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-chat-cancel",
+          "markdownDescription": "Enables the chat_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the chat_get_config command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-chat-get-config",
+          "markdownDescription": "Enables the chat_get_config command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the chat_send command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-chat-send",
+          "markdownDescription": "Enables the chat_send command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the chat_set_model command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-chat-set-model",
+          "markdownDescription": "Enables the chat_set_model command without any pre-configured scope."
+        },
+        {
           "description": "Enables the list_dir command without any pre-configured scope.",
           "type": "string",
           "const": "allow-list-dir",
@@ -445,6 +469,30 @@
           "type": "string",
           "const": "deny-browser-type",
           "markdownDescription": "Denies the browser_type command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the chat_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-chat-cancel",
+          "markdownDescription": "Denies the chat_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the chat_get_config command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-chat-get-config",
+          "markdownDescription": "Denies the chat_get_config command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the chat_send command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-chat-send",
+          "markdownDescription": "Denies the chat_send command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the chat_set_model command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-chat-set-model",
+          "markdownDescription": "Denies the chat_set_model command without any pre-configured scope."
         },
         {
           "description": "Denies the list_dir command without any pre-configured scope.",

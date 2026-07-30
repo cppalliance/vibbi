@@ -298,11 +298,68 @@ export const commands = {
 	 *  the session fails to terminate.
 	 */
 	terminalClose: (id: number) => __TAURI_INVOKE<null>("terminal_close", { id }),
+	/**
+	 *  Streams a completion for `conversation_id` from the Anthropic Messages API.
+	 * 
+	 *  The API key is resolved from `ANTHROPIC_API_KEY` at call time; a missing or
+	 *  blank key is a typed [`ChatError::MissingApiKey`] mapped to a string, and the
+	 *  key is never logged nor returned. The request runs on a background task that
+	 *  relays each decoded delta as a [`ChatDelta`] event to the `main` webview,
+	 *  ending with a [`DeltaEvent::MessageStop`]; a transport or API failure is
+	 *  relayed as a [`DeltaEvent::Error`] carrying a key-free message. Sending again
+	 *  for the same `conversation_id` cancels the previous stream first.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the API key is unset or blank, or the persisted model
+	 *  cannot be read. Stream-time failures are delivered as delta events, not as a
+	 *  command error.
+	 */
+	chatSend: (conversationId: string, messages: ChatMessage[], options: {
+	/**  The maximum number of tokens to sample for the response. */
+	maxTokens: number,
+	/**  An optional system prompt for the request. */
+	system?: string | null,
+	/**  An optional model override for this one request. */
+	model?: string | null,
+} | null) => __TAURI_INVOKE<null>("chat_send", { conversationId, messages, options }),
+	/**
+	 *  Cancels the in-flight stream for `conversation_id` and reaps its task.
+	 * 
+	 *  Idempotent: cancelling a conversation with no active stream is not an error.
+	 *  Aborting the task drops the streaming future and its HTTP response, closing
+	 *  the connection so nothing leaks.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the chat state lock is poisoned.
+	 */
+	chatCancel: (conversationId: string) => __TAURI_INVOKE<null>("chat_cancel", { conversationId }),
+	/**
+	 *  Returns the current chat configuration (the selected model).
+	 * 
+	 *  Falls back to the default model when nothing has been persisted. The API key
+	 *  is deliberately absent from the returned config.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the config directory cannot be resolved or an existing
+	 *  model file cannot be read.
+	 */
+	chatGetConfig: () => __TAURI_INVOKE<ChatConfig>("chat_get_config"),
+	/**
+	 *  Persists `model` as the selected chat model.
+	 * 
+	 *  Only the model name is stored; the API key is never written to disk.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the config directory cannot be resolved or the model
+	 *  cannot be written.
+	 */
+	chatSetModel: (model: string) => __TAURI_INVOKE<null>("chat_set_model", { model }),
 };
 
 /** Events */
 export const events = {
 	browserNavState: makeEvent<NavStateEvent>("browser://nav-state"),
+	chatDelta: makeEvent<ChatDelta>("chat://delta"),
 	terminalData: makeEvent<TerminalOutput>("terminal://data"),
 	workspaceFsChange: makeEvent<FsChangeEvent>("workspace://fs-change"),
 };
@@ -344,6 +401,66 @@ export type ChangeKind =
 "modified" | 
 /**  A path was removed. */
 "removed";
+
+/**
+ *  The chat panel's persisted configuration returned to the frontend.
+ * 
+ *  Carries only the selected model; the API key is never part of the config,
+ *  since it lives in the environment and must not reach the frontend.
+ */
+export type ChatConfig = {
+	/**  The model used for new requests. */
+	model: string,
+};
+
+/**
+ *  A streamed chat event carried to the frontend, tagged by conversation.
+ * 
+ *  The payload is `{ conversationId, delta }`: [`ChatDelta::conversation_id`]
+ *  routes the fragment to the right conversation, and [`ChatDelta::delta`] is
+ *  one decoded [`DeltaEvent`] (a text fragment or a lifecycle marker). The event
+ *  name is pinned so it is stable across milestones.
+ */
+export type ChatDelta = {
+	/**  The conversation this fragment belongs to. */
+	conversationId: string,
+	/**  The decoded stream event to apply to that conversation. */
+	delta: DeltaEvent,
+};
+
+/**
+ *  One turn in a conversation: who spoke and the text they sent.
+ * 
+ *  The system prompt is not a message; it travels in [`RequestOptions::system`],
+ *  matching the Anthropic Messages API where `system` is a top-level field.
+ */
+export type ChatMessage = {
+	/**  Who authored the turn. */
+	role: Role,
+	/**  The turn's text. */
+	content: string,
+};
+
+/**
+ *  One decoded event from the streaming response.
+ * 
+ *  Serialized as an internally tagged union under `type`, so the frontend reads
+ *  a discriminated union directly: `messageStart`, `textDelta`, `messageStop`,
+ *  `error`. The text deltas concatenated in arrival order form the full reply.
+ */
+export type DeltaEvent = 
+/**  The response message has begun. */
+{ type: "messageStart" } | 
+/**  A chunk of assistant text to append to the in-flight message. */
+{ type: "textDelta"; 
+/**  The text fragment. */
+text: string } | 
+/**  The response message is complete. */
+{ type: "messageStop" } | 
+/**  The stream reported an error; carries the human-readable message. */
+{ type: "error"; 
+/**  The reported error message. */
+message: string };
 
 /**
  *  One entry in a directory listing, as reported across the IPC boundary.
@@ -441,6 +558,54 @@ export type PanelRect = {
 	width: number | null,
 	height: number | null,
 };
+
+/**
+ *  Per-request knobs layered over a conversation.
+ * 
+ *  `model`, when set, overrides the client's default model for one request.
+ *  `system` is the optional system prompt. `max_tokens` caps the response and
+ *  is required by the API, so it has a sensible non-zero [`Default`].
+ */
+export type RequestOptions = RequestOptions_Serialize | RequestOptions_Deserialize;
+
+/**
+ *  Per-request knobs layered over a conversation.
+ * 
+ *  `model`, when set, overrides the client's default model for one request.
+ *  `system` is the optional system prompt. `max_tokens` caps the response and
+ *  is required by the API, so it has a sensible non-zero [`Default`].
+ */
+export type RequestOptions_Deserialize = {
+	/**  The maximum number of tokens to sample for the response. */
+	maxTokens: number,
+	/**  An optional system prompt for the request. */
+	system?: string | null,
+	/**  An optional model override for this one request. */
+	model?: string | null,
+};
+
+/**
+ *  Per-request knobs layered over a conversation.
+ * 
+ *  `model`, when set, overrides the client's default model for one request.
+ *  `system` is the optional system prompt. `max_tokens` caps the response and
+ *  is required by the API, so it has a sensible non-zero [`Default`].
+ */
+export type RequestOptions_Serialize = {
+	/**  The maximum number of tokens to sample for the response. */
+	maxTokens: number,
+	/**  An optional system prompt for the request. */
+	system?: string | null,
+	/**  An optional model override for this one request. */
+	model?: string | null,
+};
+
+/**  The author of a chat message, as the Anthropic Messages API names them. */
+export type Role = 
+/**  A message from the end user. */
+"user" | 
+/**  A message from the model. */
+"assistant";
 
 /**
  *  One match within a file, as reported across the IPC boundary.

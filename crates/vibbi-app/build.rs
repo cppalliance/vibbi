@@ -35,6 +35,10 @@ fn main() {
             "terminal_write",
             "terminal_resize",
             "terminal_close",
+            "chat_send",
+            "chat_cancel",
+            "chat_get_config",
+            "chat_set_model",
         ]),
     ));
     if let Err(error) = result {

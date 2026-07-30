@@ -13,12 +13,23 @@ vibbi-core = { path = "crates/vibbi-core", version = "0.0.0" }
 vibbi-fs = { path = "crates/vibbi-fs", version = "0.0.0" }
 vibbi-pty = { path = "crates/vibbi-pty", version = "0.0.0" }
 vibbi-browser = { path = "crates/vibbi-browser", version = "0.0.0" }
+vibbi-chat = { path = "crates/vibbi-chat", version = "0.0.0" }
 
 # Shared external versions.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tempfile = "3"
+# HTTP client for the Anthropic Messages streaming client (vibbi-chat). Already
+# in the tree via the Tauri plugins; `stream` exposes the SSE byte stream and
+# `json` serializes the request body. `rustls` selects the rustls backend *with*
+# its aws-lc-rs crypto provider: the updater plugin only enables reqwest's
+# `rustls-no-provider`, which leaves `Client::new()` panicking for want of a
+# default provider, so we union the provider in here (features are additive).
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls"] }
+# `StreamExt`/`stream::unfold` for adapting the reqwest byte stream into typed
+# delta events; already resolved in the tree.
+futures-util = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
 notify = "8"
 # Cross-platform pseudo-terminal host for the terminal panel. On Windows this

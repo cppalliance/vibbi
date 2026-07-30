@@ -10,6 +10,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod browser;
+mod chat;
 mod terminal;
 
 use std::collections::HashMap;
@@ -26,6 +27,7 @@ use vibbi_fs::watcher::{ChangeEvent, RootWatcher};
 use vibbi_fs::workspace::{self, DirEntry, Workspace, WorkspaceRoot};
 
 use crate::browser::BrowserManager;
+use crate::chat::ChatManager;
 use crate::terminal::TerminalManager;
 
 /// The typed filesystem-change event carried to the frontend.
@@ -364,11 +366,16 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             terminal::terminal_write,
             terminal::terminal_resize,
             terminal::terminal_close,
+            chat::chat_send,
+            chat::chat_cancel,
+            chat::chat_get_config,
+            chat::chat_set_model,
         ])
         .events(tauri_specta::collect_events![
             FsChangeEvent,
             browser::NavStateEvent,
             terminal::TerminalOutput,
+            chat::ChatDelta,
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Throw)
         .dangerously_cast_bigints_to_number()
@@ -446,6 +453,7 @@ fn run() -> tauri::Result<()> {
             });
             app.manage(BrowserManager::new());
             app.manage(TerminalManager::new());
+            app.manage(ChatManager::new());
             Ok(())
         })
         .build(tauri::generate_context!())?
@@ -454,6 +462,11 @@ fn run() -> tauri::Result<()> {
         .run(|handle, event| {
             if let tauri::RunEvent::Exit = event {
                 if let Some(manager) = handle.try_state::<TerminalManager>() {
+                    manager.shutdown_all();
+                }
+                // Abort any in-flight chat stream so its task and HTTP response
+                // never outlive the app.
+                if let Some(manager) = handle.try_state::<ChatManager>() {
                     manager.shutdown_all();
                 }
             }
@@ -469,7 +482,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 29] = [
+    const ALL_COMMANDS: [&str; 33] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -499,6 +512,10 @@ mod tests {
         "terminal_write",
         "terminal_resize",
         "terminal_close",
+        "chat_send",
+        "chat_cancel",
+        "chat_get_config",
+        "chat_set_model",
     ];
 
     /// Generates the TypeScript bindings into a throwaway temp file and returns

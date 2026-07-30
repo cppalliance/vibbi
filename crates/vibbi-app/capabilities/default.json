@@ -44,6 +44,10 @@
     "allow-terminal-create",
     "allow-terminal-write",
     "allow-terminal-resize",
-    "allow-terminal-close"
+    "allow-terminal-close",
+    "allow-chat-send",
+    "allow-chat-cancel",
+    "allow-chat-get-config",
+    "allow-chat-set-model"
   ]
 }
