@@ -532,6 +532,12 @@ body,
   text-align: center;
 }
 
+/* SolidPanel host: a mounted Solid view fills the whole Dockview panel region,
+   so the tree/list inside can size and scroll against the dock, not its content. */
+.vibbi-solid-panel {
+  height: 100%;
+}
+
 .vibbi-editor-panel {
   height: 100%;
   overflow: hidden;
