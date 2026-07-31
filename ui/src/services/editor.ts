@@ -248,6 +248,11 @@ export function attachEditorTracking(api: DockviewApi): () => void {
     // shared buffer while another view of it is still open.
     const stillOpen = [...panelToDoc.values()].some((id) => id === docId);
     if (!stillOpen) {
+      // Remember a file-backed editor so it can be reopened (Ctrl+Shift+T).
+      const closed = documents.get(docId);
+      if (closed?.path) {
+        rememberClosedEditor(closed.path);
+      }
       documents.close(docId);
       // Follow the model's new active document (or none) so the Outline updates
       // when the focused editor closes.
@@ -379,6 +384,62 @@ export function closeActiveEditor(): boolean {
   }
   api.removePanel(active);
   return true;
+}
+
+// A stack of recently closed file-backed editors, most-recent last, powering
+// Reopen Closed Editor. Untitled buffers have no path and are not remembered.
+const closedEditorPaths: string[] = [];
+const MAX_CLOSED_EDITORS = 20;
+
+// Pushes a closed file's path, skipping a duplicate of the top entry and
+// capping the history so it cannot grow without bound.
+function rememberClosedEditor(path: string): void {
+  if (closedEditorPaths[closedEditorPaths.length - 1] === path) {
+    return;
+  }
+  closedEditorPaths.push(path);
+  if (closedEditorPaths.length > MAX_CLOSED_EDITORS) {
+    closedEditorPaths.shift();
+  }
+}
+
+// Reopens the most recently closed file-backed editor. Returns false when the
+// history is empty. Bound to Ctrl+Shift+T.
+export function reopenClosedEditor(): boolean {
+  const path = closedEditorPaths.pop();
+  if (path === undefined) {
+    return false;
+  }
+  void openFile(path);
+  return true;
+}
+
+// Closes every open editor panel across all groups, leaving reserved panels
+// (sidebar, agent, terminal) untouched.
+export function closeAllEditors(): void {
+  const api = getDockApi();
+  if (!api) {
+    return;
+  }
+  for (const panel of [...api.panels]) {
+    if (isEditorPanelId(panel.id)) {
+      api.removePanel(panel);
+    }
+  }
+}
+
+// Closes every editor panel except the active one.
+export function closeOtherEditors(): void {
+  const api = getDockApi();
+  if (!api) {
+    return;
+  }
+  const activeId = api.activePanel?.id;
+  for (const panel of [...api.panels]) {
+    if (isEditorPanelId(panel.id) && panel.id !== activeId) {
+      api.removePanel(panel);
+    }
+  }
 }
 
 // A monotonic suffix keeping split panel ids unique: a split shows the same

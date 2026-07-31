@@ -32,6 +32,7 @@ export const KEYBINDINGS: readonly Keybinding[] = [
   { chord: "Ctrl+N", command: "file.new" },
   { chord: "Ctrl+S", command: "file.save" },
   { chord: "Ctrl+W", command: "file.closeEditor" },
+  { chord: "Ctrl+Shift+T", command: "file.reopenClosedEditor" },
   { chord: "Ctrl+\\", command: "workbench.action.splitEditorRight" },
   { chord: "Ctrl+=", command: "view.zoomIn" },
   { chord: "Ctrl+Shift+=", command: "view.zoomIn" },

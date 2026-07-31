@@ -39,8 +39,11 @@ import { notifyInfo } from "../services/notifications";
 import { resetLayout } from "../services/dock";
 import {
   closeActiveEditor,
+  closeAllEditors,
+  closeOtherEditors,
   newUntitledDocument,
   openFile,
+  reopenClosedEditor,
   saveActiveDocument,
   splitActiveEditor,
 } from "../services/editor";
@@ -137,6 +140,33 @@ export function registerBuiltinCommands(): void {
       run: () => {
         if (!closeActiveEditor()) {
           notifyInfo("No editor tab to close");
+        }
+      },
+    },
+    {
+      id: "file.closeOtherEditors",
+      title: "Close Other Editors",
+      category: "File",
+      run: () => {
+        closeOtherEditors();
+      },
+    },
+    {
+      id: "file.closeAllEditors",
+      title: "Close All Editors",
+      category: "File",
+      run: () => {
+        closeAllEditors();
+      },
+    },
+    {
+      id: "file.reopenClosedEditor",
+      title: "Reopen Closed Editor",
+      category: "File",
+      keybinding: "Ctrl+Shift+T",
+      run: () => {
+        if (!reopenClosedEditor()) {
+          notifyInfo("No recently closed editor");
         }
       },
     },
