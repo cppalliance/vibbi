@@ -80,7 +80,7 @@ export default function Shell(): JSX.Element {
         </section>
       </div>
 
-      <div class="vibbi-statusbar">
+      <div class="vibbi-statusbar" role="status" aria-label="Status Bar">
         <span class="vibbi-statusbar-item">
           <i class="codicon codicon-git-branch" aria-hidden="true" />
           main

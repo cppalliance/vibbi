@@ -2056,3 +2056,49 @@ button.vibbi-breadcrumb-item:hover {
   right: 0;
   cursor: nwse-resize;
 }
+
+/* ---------------------------------------------------------------------------
+   Accessibility
+   --------------------------------------------------------------------------- */
+
+/* A consistent keyboard focus ring on interactive controls. `:focus-visible`
+   shows it for keyboard and assistive-tech users without flashing it on every
+   mouse click. Scoped to real controls so it never boxes the CodeMirror content
+   (which draws its own cursor). The accent colour is used directly because the
+   `--vibbi-focus` token is a deliberately faint border tint in the dark theme. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--vibbi-accent);
+  outline-offset: -1px;
+}
+
+/* Respect a reduced-motion preference: collapse non-essential animation and
+   transitions (the streaming caret, hover fades, scroll smoothing) so motion-
+   sensitive users are not subjected to them. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Forced-colors (Windows High Contrast): let the OS palette drive, and keep the
+   focus ring visible using the system highlight colour. */
+@media (forced-colors: active) {
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible {
+    outline-color: Highlight;
+  }
+}
