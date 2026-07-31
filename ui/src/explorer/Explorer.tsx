@@ -21,6 +21,7 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 import { createVirtualizer } from "@tanstack/solid-virtual";
 
 import { openFile } from "../services/editor";
+import { copyToClipboard } from "../services/clipboard";
 import { openContextMenu, type ContextMenuItem } from "../services/contextMenu";
 import {
   addFolder,
@@ -34,15 +35,17 @@ import {
   roots,
   type DirEntry,
 } from "../services/fs";
+import { expanded, setExpanded } from "../services/explorerState";
 import { notifyError } from "../services/notifications";
 import { dirname, joinPath } from "../services/path";
+import { displayPath } from "../services/quickOpenFiles";
 import { showConfirm, showQuickInput } from "../services/quickOpen";
 import { iconForEntry } from "./icons";
 import { iconSvg } from "./iconSvgs";
 import { flattenVisibleTree, type TreeRow } from "./tree";
 
-// Directory paths currently expanded in the tree.
-const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set());
+// The expanded-directory set lives in services/explorerState (imported above) so
+// the Collapse Folders command can reach it without importing this component.
 // Cached children per directory path, populated on first expand and refreshed
 // on watcher events.
 const [children, setChildren] = createSignal<Readonly<Record<string, DirEntry[]>>>({});
@@ -198,6 +201,20 @@ function rowContextItems(entry: DirEntry): ContextMenuItem[] {
       { id: "tree.delete", label: "Delete", run: () => void trashEntry(entry) },
     );
   }
+  items.push(
+    { id: "tree.sep2", separator: true },
+    {
+      id: "tree.copyPath",
+      label: "Copy Path",
+      run: () => void copyToClipboard(entry.path, "Path copied"),
+    },
+    {
+      id: "tree.copyRelativePath",
+      label: "Copy Relative Path",
+      run: () =>
+        void copyToClipboard(displayPath(entry.path, roots()), "Relative path copied"),
+    },
+  );
   return items;
 }
 

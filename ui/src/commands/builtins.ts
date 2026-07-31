@@ -30,6 +30,7 @@ import {
   toggleLineComment,
 } from "../editor/editorActions";
 import { triggerInlineCompletion } from "../editor/inlineAi";
+import { collapseExplorer } from "../services/explorerState";
 import { openBrowserPanel } from "../services/browser";
 import { focusPart } from "../services/focusParts";
 import { goToLine, goToSymbolInFile } from "../services/navigation";
@@ -168,6 +169,15 @@ export function registerBuiltinCommands(): void {
       category: "Edit",
       keybinding: "Ctrl+Shift+F",
       run: () => showView("search"),
+    },
+    {
+      id: "explorer.collapseAll",
+      title: "Collapse Folders in Explorer",
+      category: "Explorer",
+      run: () => {
+        collapseExplorer();
+        showView("explorer");
+      },
     },
     {
       id: "editor.toggleLineComment",
