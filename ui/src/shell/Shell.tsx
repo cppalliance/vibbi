@@ -17,6 +17,7 @@ import {
   openQuickOpen,
   registerBuiltinCommands,
 } from "../commands/builtins";
+import { openBrowserPanel } from "../services/browser";
 import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
@@ -73,6 +74,11 @@ export default function Shell(): JSX.Element {
         // rewrites `event.key` ("5" -> "%").
         event.preventDefault();
         splitTerminalPanel();
+      } else if (ctrl && event.shiftKey && (event.key === "B" || event.key === "b")) {
+        // Open Browser (Cursor `Ctrl+Shift+B`). Ctrl+B (no Shift) toggles the
+        // side bar, so this stays distinct.
+        event.preventDefault();
+        openBrowserPanel();
       } else if (ctrl && !event.shiftKey && (event.key === "P" || event.key === "p")) {
         event.preventDefault();
         openQuickOpen();

@@ -230,6 +230,7 @@ export function registerBuiltinCommands(): void {
       id: "browser.open",
       title: "Open Browser",
       category: "Browser",
+      keybinding: "Ctrl+Shift+B",
       run: () => {
         if (openBrowserPanel() === null) {
           notifyInfo("Cannot open a browser panel right now");
