@@ -22,7 +22,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_specta::Event;
 use vibbi_core::AppInfo;
-use vibbi_fs::git::{GitError, GitLineChange};
+use vibbi_fs::git::{GitError, GitLineChange, GitStatusEntry};
 use vibbi_fs::search::{SearchOptions, SearchResults};
 use vibbi_fs::watcher::{ChangeEvent, RootWatcher};
 use vibbi_fs::workspace::{self, DirEntry, Workspace, WorkspaceRoot};
@@ -411,6 +411,31 @@ fn git_diff(
     }
 }
 
+/// Lists the changed files across the workspace's git repositories for the
+/// Source Control view.
+///
+/// The current root set is cloned and the lock released before the status runs,
+/// so scanning a large repository never blocks other filesystem commands. Every
+/// returned path sits inside a permitted root; roots outside any repository
+/// contribute nothing.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, or if reading a
+/// repository's status fails.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri command handlers receive managed State by value"
+)]
+fn git_status(state: State<'_, AppState>) -> Result<Vec<GitStatusEntry>, String> {
+    let roots = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.root_paths()
+    };
+    vibbi_fs::git::status(&roots).map_err(|e| e.to_string())
+}
+
 /// Opens a folder picker and adds the chosen folder as a workspace root.
 ///
 /// A cancelled picker leaves the workspace unchanged. On success the new root's
@@ -492,6 +517,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             search_workspace,
             list_files,
             git_diff,
+            git_status,
             browser::browser_create,
             browser::browser_destroy,
             browser::browser_navigate,
@@ -632,7 +658,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 41] = [
+    const ALL_COMMANDS: [&str; 42] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -650,6 +676,7 @@ mod tests {
         "search_workspace",
         "list_files",
         "git_diff",
+        "git_status",
         "browser_create",
         "browser_destroy",
         "browser_navigate",

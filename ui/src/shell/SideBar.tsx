@@ -12,6 +12,7 @@ import { Match, Switch, type JSX } from "solid-js";
 import ActivityBar from "./ActivityBar";
 import Explorer from "../explorer/Explorer";
 import Search from "../search/Search";
+import SourceControl from "../scm/SourceControl";
 import { openContextMenu } from "../services/contextMenu";
 import { addFolder } from "../services/fs";
 import { activeView, toggleSideBar, viewLabel } from "../services/workbench";
@@ -53,6 +54,9 @@ export default function SideBar(): JSX.Element {
           </Match>
           <Match when={kind() === "search"}>
             <Search />
+          </Match>
+          <Match when={kind() === "scm"}>
+            <SourceControl />
           </Match>
         </Switch>
       </div>

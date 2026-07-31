@@ -23,6 +23,7 @@ fn main() {
             "search_workspace",
             "list_files",
             "git_diff",
+            "git_status",
             "browser_create",
             "browser_destroy",
             "browser_navigate",

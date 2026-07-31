@@ -182,6 +182,20 @@ export const commands = {
 	 */
 	gitDiff: (path: string, content: string) => __TAURI_INVOKE<GitLineChange[]>("git_diff", { path, content }),
 	/**
+	 *  Lists the changed files across the workspace's git repositories for the
+	 *  Source Control view.
+	 * 
+	 *  The current root set is cloned and the lock released before the status runs,
+	 *  so scanning a large repository never blocks other filesystem commands. Every
+	 *  returned path sits inside a permitted root; roots outside any repository
+	 *  contribute nothing.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, or if reading a
+	 *  repository's status fails.
+	 */
+	gitStatus: () => __TAURI_INVOKE<GitStatusEntry[]>("git_status"),
+	/**
 	 *  Creates the native browser webview for `panel_id` over `rect`, loading the
 	 *  resolved `url`, and registers its session.
 	 * 
@@ -612,6 +626,24 @@ export type GitChangeKind =
 "deleted";
 
 /**
+ *  How a file has changed in the working tree relative to git HEAD, for the
+ *  Source Control view's changed-files list.
+ */
+export type GitFileStatus = 
+/**  Tracked and changed. */
+"modified" | 
+/**  Newly staged (added to the index). */
+"added" | 
+/**  Removed. */
+"deleted" | 
+/**  Renamed or moved. */
+"renamed" | 
+/**  Present on disk but not tracked. */
+"untracked" | 
+/**  A merge conflict. */
+"conflicted";
+
+/**
  *  A contiguous run of changed lines, in 1-based buffer (new-file) line numbers.
  * 
  *  `start` and `end` are inclusive. For [`GitChangeKind::Deleted`] the run is a
@@ -625,6 +657,17 @@ export type GitLineChange = {
 	start: number,
 	/**  The 1-based last changed line (inclusive). */
 	end: number,
+};
+
+/**
+ *  One changed file in the Source Control view: its absolute path (inside a
+ *  permitted root) and how it changed.
+ */
+export type GitStatusEntry = {
+	/**  The absolute path of the changed file. */
+	path: string,
+	/**  How the file changed relative to HEAD. */
+	status: GitFileStatus,
 };
 
 /**

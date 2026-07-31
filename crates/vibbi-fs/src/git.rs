@@ -10,9 +10,10 @@
 //! yet, simply yields no changes (or all-added for a brand-new tracked path) -
 //! the editor works the same with or without git.
 
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
-use git2::{DiffHunk, Patch, Repository};
+use git2::{DiffHunk, Patch, Repository, Status, StatusOptions};
 use serde::{Deserialize, Serialize};
 
 /// How a run of lines changed relative to the file's HEAD version.
@@ -40,6 +41,35 @@ pub struct GitLineChange {
     pub start: u32,
     /// The 1-based last changed line (inclusive).
     pub end: u32,
+}
+
+/// How a file has changed in the working tree relative to git HEAD, for the
+/// Source Control view's changed-files list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "lowercase")]
+pub enum GitFileStatus {
+    /// Tracked and changed.
+    Modified,
+    /// Newly staged (added to the index).
+    Added,
+    /// Removed.
+    Deleted,
+    /// Renamed or moved.
+    Renamed,
+    /// Present on disk but not tracked.
+    Untracked,
+    /// A merge conflict.
+    Conflicted,
+}
+
+/// One changed file in the Source Control view: its absolute path (inside a
+/// permitted root) and how it changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct GitStatusEntry {
+    /// The absolute path of the changed file.
+    pub path: String,
+    /// How the file changed relative to HEAD.
+    pub status: GitFileStatus,
 }
 
 /// Errors produced while diffing a file against HEAD.
@@ -122,6 +152,90 @@ pub fn diff_against_head(path: &Path, buffer: &str) -> Result<Vec<GitLineChange>
         changes.push(classify_hunk(&hunk));
     }
     Ok(changes)
+}
+
+/// Lists the changed files across every repository containing a workspace root,
+/// for the Source Control view. Each root's repository is discovered and its
+/// working-tree status collected; entries are filtered to files inside that
+/// root, de-duplicated across roots that share a repository, and sorted by path.
+///
+/// A root not inside any repository contributes nothing (it is skipped, not an
+/// error), so a mixed workspace of git and non-git folders still works.
+///
+/// # Errors
+/// Returns [`GitError::Git`] if reading a repository's status fails.
+pub fn status(roots: &[PathBuf]) -> Result<Vec<GitStatusEntry>, GitError> {
+    let mut seen = HashSet::new();
+    let mut entries = Vec::new();
+    for root in roots {
+        let Ok(repo) = Repository::discover(root) else {
+            continue;
+        };
+        let Some(workdir) = repo.workdir() else {
+            continue;
+        };
+        let Ok(workdir_canon) = workdir.canonicalize() else {
+            continue;
+        };
+        let Ok(root_canon) = root.canonicalize() else {
+            continue;
+        };
+
+        let mut options = StatusOptions::new();
+        options
+            .include_untracked(true)
+            .include_ignored(false)
+            .recurse_untracked_dirs(true)
+            // Detect renames so a moved file shows as one "renamed" entry rather
+            // than a delete plus an add.
+            .renames_head_to_index(true)
+            .renames_index_to_workdir(true);
+        let statuses = repo.statuses(Some(&mut options))?;
+
+        for entry in statuses.iter() {
+            let Some(rel) = entry.path() else {
+                continue;
+            };
+            let abs = workdir_canon.join(rel);
+            // Only report files inside the workspace root being scanned.
+            if !abs.starts_with(&root_canon) {
+                continue;
+            }
+            let Some(status) = classify_status(entry.status()) else {
+                continue;
+            };
+            let path = abs.to_string_lossy().into_owned();
+            if seen.insert(path.clone()) {
+                entries.push(GitStatusEntry { path, status });
+            }
+        }
+    }
+    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(entries)
+}
+
+/// Collapses git2's status bitflags into the single most significant change for
+/// the changed-files list, or `None` for an unchanged/ignored entry.
+fn classify_status(status: Status) -> Option<GitFileStatus> {
+    if status.is_conflicted() {
+        Some(GitFileStatus::Conflicted)
+    } else if status.is_wt_new() {
+        Some(GitFileStatus::Untracked)
+    } else if status.is_index_new() {
+        Some(GitFileStatus::Added)
+    } else if status.is_wt_deleted() || status.is_index_deleted() {
+        Some(GitFileStatus::Deleted)
+    } else if status.is_wt_renamed() || status.is_index_renamed() {
+        Some(GitFileStatus::Renamed)
+    } else if status.is_wt_modified()
+        || status.is_index_modified()
+        || status.is_wt_typechange()
+        || status.is_index_typechange()
+    {
+        Some(GitFileStatus::Modified)
+    } else {
+        None
+    }
 }
 
 /// The bytes of `rel_path`'s blob in HEAD, or `None` when it is not tracked
@@ -248,5 +362,39 @@ mod tests {
         let err = diff_against_head(&dir.path().join("loose.txt"), "y\n")
             .expect_err("no repo should error");
         assert!(matches!(err, GitError::NotARepository));
+    }
+
+    #[test]
+    fn status_reports_modified_untracked_and_clean() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        init_repo_with_file(dir.path(), "tracked.txt", "one\n");
+        let roots = vec![dir.path().to_path_buf()];
+
+        // A clean repository has nothing to report.
+        assert!(status(&roots).expect("status clean").is_empty());
+
+        // Modify the tracked file and add an untracked one.
+        std::fs::write(dir.path().join("tracked.txt"), "one\ntwo\n").expect("modify");
+        std::fs::write(dir.path().join("new.txt"), "fresh\n").expect("write new");
+
+        let entries = status(&roots).expect("status");
+        let by_name = |suffix: &str| {
+            entries
+                .iter()
+                .find(|e| e.path.ends_with(suffix))
+                .map(|e| e.status)
+        };
+        assert_eq!(by_name("tracked.txt"), Some(GitFileStatus::Modified));
+        assert_eq!(by_name("new.txt"), Some(GitFileStatus::Untracked));
+        assert_eq!(entries.len(), 2);
+    }
+
+    #[test]
+    fn status_of_a_root_outside_any_repository_is_empty() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        std::fs::write(dir.path().join("loose.txt"), "x\n").expect("write");
+        assert!(status(&[dir.path().to_path_buf()])
+            .expect("status")
+            .is_empty());
     }
 }

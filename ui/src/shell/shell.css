@@ -821,6 +821,74 @@ body,
   border-bottom: 3px solid transparent;
 }
 
+/* Source Control view: the changed-files list */
+.vibbi-scm {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+.vibbi-scm-empty {
+  padding: 8px 12px;
+  color: var(--vibbi-fg-dim);
+  font-size: var(--vibbi-font-size-sm);
+}
+
+.vibbi-scm-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 10px;
+  background: none;
+  border: none;
+  color: var(--vibbi-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vibbi-scm-row:hover {
+  background: var(--vibbi-selected);
+}
+
+.vibbi-scm-name {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.vibbi-scm-dir {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vibbi-fg-dim);
+  font-size: 12px;
+}
+
+.vibbi-scm-badge {
+  flex: 0 0 auto;
+  width: 1.2em;
+  text-align: center;
+  font-weight: 600;
+}
+
+.vibbi-scm-modified,
+.vibbi-scm-renamed {
+  color: var(--editor-git-modified);
+}
+
+.vibbi-scm-added,
+.vibbi-scm-untracked {
+  color: var(--editor-git-added);
+}
+
+.vibbi-scm-deleted,
+.vibbi-scm-conflicted {
+  color: var(--editor-git-deleted);
+}
+
 /* Modal confirmation (delete, and any other are-you-sure flow) */
 .vibbi-confirm {
   width: min(420px, 90vw);
