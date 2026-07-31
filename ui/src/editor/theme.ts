@@ -143,6 +143,10 @@ const chrome = EditorView.theme(
     ".cm-scroller": {
       fontFamily: "var(--vibbi-font-mono)",
       lineHeight: "1.5",
+      // Disable JetBrains Mono's coding ligatures so a sequence like `<!--` or
+      // `=>` shows as its literal characters, matching Cursor/VS Code's default
+      // (`editor.fontLigatures: false`) - the buffer is unchanged either way.
+      fontVariantLigatures: "none",
     },
     ".cm-content": {
       caretColor: CARET,

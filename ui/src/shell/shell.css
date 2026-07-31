@@ -886,6 +886,12 @@ body,
   overflow-x: auto;
 }
 
+/* Ligatures off on code so it shows literal characters, matching the editor. */
+.vibbi-markdown-preview code,
+.vibbi-markdown-preview pre {
+  font-variant-ligatures: none;
+}
+
 .vibbi-markdown-preview h1,
 .vibbi-markdown-preview h2,
 .vibbi-markdown-preview h3,

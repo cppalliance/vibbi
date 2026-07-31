@@ -154,10 +154,12 @@
   color: var(--text-secondary);
 }
 
-/* Inline code and fenced blocks: the bundled mono font on a subtle surface. */
+/* Inline code and fenced blocks: the bundled mono font on a subtle surface.
+   Ligatures off so code shows literal characters (matching the editor). */
 .vibbi-chat-msg-body code {
   font-family: var(--font-mono);
   font-size: var(--font-size-small);
+  font-variant-ligatures: none;
 }
 
 .vibbi-chat-msg-body :not(pre) > code {
