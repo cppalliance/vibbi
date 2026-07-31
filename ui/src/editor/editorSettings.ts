@@ -23,6 +23,12 @@ const MAX_FONT_SIZE = 40;
 const [fontSize, setFontSizeSignal] = createSignal(DEFAULT_FONT_SIZE);
 export { fontSize };
 
+// Whether inline AI completions auto-trigger after a typing pause (off by
+// default, since each trigger is a real model call). When off, completions are
+// manual-only (Alt+\).
+const [inlineAiAuto, setInlineAiAutoSignal] = createSignal(false);
+export { inlineAiAuto };
+
 // The compartment carrying the word-wrap extension in every editor state, so it
 // can be reconfigured per view without rebuilding the whole configuration.
 const wordWrapCompartment = new Compartment();
@@ -54,6 +60,17 @@ export function setFontSize(px: number): void {
     view.dispatch({ effects: fontSizeCompartment.reconfigure(fontSizeTheme(next)) });
   }
   void updateSettings({ editorFontSize: next });
+}
+
+// Sets auto inline completion on or off and persists it.
+export function setInlineAiAuto(on: boolean): void {
+  setInlineAiAutoSignal(on);
+  void updateSettings({ inlineAiAuto: on });
+}
+
+// Flips auto inline completion (the "Toggle Auto Inline Completion" command).
+export function toggleInlineAiAuto(): void {
+  setInlineAiAuto(!inlineAiAuto());
 }
 
 // Font-size step commands.
@@ -93,11 +110,13 @@ function reconfigureOpenViews(on: boolean): void {
 export function initEditorSettings(settings: {
   readonly wordWrap?: boolean;
   readonly editorFontSize?: number;
+  readonly inlineAiAuto?: boolean;
 }): void {
   const wrap = settings.wordWrap ?? true;
   const size = clampFontSize(settings.editorFontSize ?? DEFAULT_FONT_SIZE);
   setWordWrapSignal(wrap);
   setFontSizeSignal(size);
+  setInlineAiAutoSignal(settings.inlineAiAuto ?? false);
   const wrapExtension: Extension = wrap ? EditorView.lineWrapping : [];
   for (const view of allViews()) {
     view.dispatch({

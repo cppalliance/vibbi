@@ -8,7 +8,9 @@ import { For, type JSX } from "solid-js";
 import {
   decreaseFontSize,
   fontSize,
+  inlineAiAuto,
   increaseFontSize,
+  setInlineAiAuto,
   setWordWrap,
   wordWrap,
 } from "../editor/editorSettings";
@@ -60,6 +62,23 @@ export default function SettingsPanel(): JSX.Element {
           class="vibbi-settings-checkbox"
           checked={wordWrap()}
           onChange={(event) => setWordWrap(event.currentTarget.checked)}
+        />
+      </section>
+
+      <section class="vibbi-settings-row">
+        <label class="vibbi-settings-label" for="vibbi-setting-inline-ai">
+          <div class="vibbi-settings-name">Auto Inline Completion</div>
+          <div class="vibbi-settings-desc">
+            Request an AI suggestion automatically after a typing pause (each
+            trigger is a model call). When off, use Alt+\ to trigger one.
+          </div>
+        </label>
+        <input
+          id="vibbi-setting-inline-ai"
+          type="checkbox"
+          class="vibbi-settings-checkbox"
+          checked={inlineAiAuto()}
+          onChange={(event) => setInlineAiAuto(event.currentTarget.checked)}
         />
       </section>
 

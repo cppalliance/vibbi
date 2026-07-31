@@ -16,6 +16,8 @@ export interface Settings {
   readonly wordWrap?: boolean;
   // The editor font size in pixels (VS Code `editor.fontSize`).
   readonly editorFontSize?: number;
+  // Whether inline AI completions auto-trigger after a typing pause.
+  readonly inlineAiAuto?: boolean;
 }
 
 // The last known settings, kept in memory so `updateSettings` can merge a
@@ -53,6 +55,7 @@ function parseSettings(raw: string): Settings {
     zoom?: number;
     wordWrap?: boolean;
     editorFontSize?: number;
+    inlineAiAuto?: boolean;
   } = {};
   if (obj.theme === "dark" || obj.theme === "light") {
     result.theme = obj.theme;
@@ -65,6 +68,9 @@ function parseSettings(raw: string): Settings {
   }
   if (typeof obj.editorFontSize === "number" && Number.isFinite(obj.editorFontSize)) {
     result.editorFontSize = obj.editorFontSize;
+  }
+  if (typeof obj.inlineAiAuto === "boolean") {
+    result.inlineAiAuto = obj.inlineAiAuto;
   }
   return result;
 }

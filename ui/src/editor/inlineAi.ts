@@ -14,12 +14,19 @@ import {
   type DecorationSet,
   EditorView,
   keymap,
+  ViewPlugin,
+  type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
 
 import { commands } from "../bindings";
+import { inlineAiAuto } from "./editorSettings";
 import { activeEditorDoc, activeEditorView } from "../services/editor";
 import { notifyError } from "../services/notifications";
+
+// How long the editor sits idle after a keystroke before auto-triggering a
+// completion (when auto mode is on).
+const AUTO_TRIGGER_DELAY = 600;
 
 // How much surrounding text to send as context, bounded so a huge file does not
 // blow up the request.
@@ -114,10 +121,46 @@ function dismissInlineSuggestion(view: EditorView): boolean {
   return true;
 }
 
+// Auto-trigger plugin: when auto mode is on, a typing pause schedules a
+// completion for the editor being typed in, unless one is already showing.
+const autoTriggerPlugin = ViewPlugin.fromClass(
+  class {
+    private timer: number | undefined;
+
+    update(update: ViewUpdate): void {
+      if (!update.docChanged || !inlineAiAuto()) {
+        return;
+      }
+      // Only on actual typing/deletion, never a programmatic or mirrored change.
+      const typed = update.transactions.some(
+        (tr) => tr.isUserEvent("input") || tr.isUserEvent("delete"),
+      );
+      if (!typed) {
+        return;
+      }
+      // Do not stack a request while a suggestion is already visible.
+      if (update.view.state.field(inlineSuggestionField, false)) {
+        return;
+      }
+      const { view } = update;
+      window.clearTimeout(this.timer);
+      this.timer = window.setTimeout(
+        () => void requestCompletion(view),
+        AUTO_TRIGGER_DELAY,
+      );
+    }
+
+    destroy(): void {
+      window.clearTimeout(this.timer);
+    }
+  },
+);
+
 // The editor extension enabling inline AI ghost text.
 export function inlineAiExtension(): Extension {
   return [
     inlineSuggestionField,
+    autoTriggerPlugin,
     // High precedence so Tab accepts a suggestion before `indentWithTab` runs.
     Prec.highest(
       keymap.of([
@@ -128,14 +171,19 @@ export function inlineAiExtension(): Extension {
   ];
 }
 
-// Requests an inline completion for the active editor's cursor and, if one comes
-// back and the cursor has not moved, shows it as ghost text. Invoked by the
-// "Trigger Inline Completion" command (Alt+\). A failure is surfaced once.
+// Requests an inline completion for the active editor's cursor. Invoked by the
+// "Trigger Inline Completion" command (Alt+\).
 export async function triggerInlineCompletion(): Promise<void> {
   const view = activeEditorView();
-  if (!view) {
-    return;
+  if (view) {
+    await requestCompletion(view);
   }
+}
+
+// Requests a completion for `view`'s cursor and, if one comes back and the
+// surrounding context has not changed, shows it as ghost text. A failure is
+// surfaced once. Shared by the manual command and the auto-trigger plugin.
+async function requestCompletion(view: EditorView): Promise<void> {
   const head = view.state.selection.main.head;
   const { doc } = view.state;
   const prefix = doc.sliceString(Math.max(0, head - MAX_PREFIX), head);

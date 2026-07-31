@@ -15,6 +15,7 @@ import {
   decreaseFontSize,
   increaseFontSize,
   resetFontSize,
+  toggleInlineAiAuto,
   toggleWordWrap,
 } from "../editor/editorSettings";
 import { triggerInlineCompletion } from "../editor/inlineAi";
@@ -278,6 +279,12 @@ export function registerBuiltinCommands(): void {
       category: "Editor",
       keybinding: "Alt+\\",
       run: () => void triggerInlineCompletion(),
+    },
+    {
+      id: "editor.toggleInlineAiAuto",
+      title: "Toggle Auto Inline Completion",
+      category: "Editor",
+      run: () => toggleInlineAiAuto(),
     },
     {
       id: "view.toggleTheme",
