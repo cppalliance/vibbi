@@ -178,6 +178,30 @@ export default function SourceControl(): JSX.Element {
 
   const staged = (): GitStatusEntry[] => changes().filter((entry) => entry.staged);
   const unstaged = (): GitStatusEntry[] => changes().filter((entry) => !entry.staged);
+
+  // Stages or unstages every file in a group, then refreshes once. Iterates the
+  // per-file commands (typical change sets are small); a single failure is
+  // surfaced and stops the batch.
+  const stageAll = async (): Promise<void> => {
+    try {
+      for (const entry of unstaged()) {
+        await gitStage(entry.path);
+      }
+      await refresh();
+    } catch (err) {
+      notifyError(typeof err === "string" ? err : "Stage failed");
+    }
+  };
+  const unstageAll = async (): Promise<void> => {
+    try {
+      for (const entry of staged()) {
+        await gitUnstage(entry.path);
+      }
+      await refresh();
+    } catch (err) {
+      notifyError(typeof err === "string" ? err : "Unstage failed");
+    }
+  };
   // Commit the staged changes when any are staged; otherwise stage-all and
   // commit (VS Code's default), so the one button always does the useful thing.
   const commitLabel = (): string => (staged().length > 0 ? "Commit" : "Commit All");
@@ -263,11 +287,33 @@ export default function SourceControl(): JSX.Element {
         fallback={<div class="vibbi-scm-empty">No changes.</div>}
       >
         <Show when={staged().length > 0}>
-          <div class="vibbi-scm-group-header">Staged Changes</div>
+          <div class="vibbi-scm-group-header">
+            <span>Staged Changes</span>
+            <button
+              type="button"
+              class="vibbi-scm-group-action"
+              title="Unstage All Changes"
+              aria-label="Unstage All Changes"
+              onClick={() => void unstageAll()}
+            >
+              <i class="codicon codicon-remove" aria-hidden="true" />
+            </button>
+          </div>
           <For each={staged()}>{(entry) => <ChangeRow entry={entry} />}</For>
         </Show>
         <Show when={unstaged().length > 0}>
-          <div class="vibbi-scm-group-header">Changes</div>
+          <div class="vibbi-scm-group-header">
+            <span>Changes</span>
+            <button
+              type="button"
+              class="vibbi-scm-group-action"
+              title="Stage All Changes"
+              aria-label="Stage All Changes"
+              onClick={() => void stageAll()}
+            >
+              <i class="codicon codicon-add" aria-hidden="true" />
+            </button>
+          </div>
           <For each={unstaged()}>{(entry) => <ChangeRow entry={entry} />}</For>
         </Show>
       </Show>

@@ -1160,11 +1160,33 @@ button.vibbi-breadcrumb-item:hover {
 }
 
 .vibbi-scm-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 4px 10px 2px;
   color: var(--vibbi-fg-dim);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.vibbi-scm-group-action {
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+  background: none;
+  border: none;
+  color: var(--vibbi-fg-dim);
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.vibbi-scm-group-header:hover .vibbi-scm-group-action {
+  visibility: visible;
+}
+
+.vibbi-scm-group-action:hover {
+  color: var(--vibbi-fg);
 }
 
 .vibbi-scm-row {
