@@ -29,6 +29,7 @@ import { SolidPanel } from "./SolidPanel";
 import {
   documents,
   noteActiveEditorEdited,
+  noteCursor,
   registerEditorView,
   resolvePanelDocument,
   revealEditorPosition,
@@ -136,6 +137,8 @@ class EditorPanel implements IContentRenderer {
         this.cursorLine = line;
         this.cursorCharacter = character;
         this.renderBreadcrumbs();
+        // Update the status bar's Ln/Col (only when this is the active doc).
+        noteCursor(doc.id, line, character);
       },
       ...(lspExtension ? { lspExtension } : {}),
     });

@@ -51,3 +51,10 @@ export function focusSidebar(): void {
 export function setSidebarTitle(title: string): void {
   api?.getPanel(SIDEBAR_PANEL_ID)?.api.setTitle(title);
 }
+
+// Brings the panel with `id` to the front of its group (e.g. the status bar's
+// diagnostics summary focusing the Problems panel). No-op when the dock or the
+// panel is absent.
+export function focusPanel(id: string): void {
+  api?.getPanel(id)?.api.setActive();
+}

@@ -110,6 +110,24 @@ const [problemsByFile, setProblemsByFile] = createSignal<
 >(new Map());
 export { problemsByFile };
 
+// Totals errors and warnings across all files, for the status bar summary.
+export function diagnosticCounts(
+  problems: ReadonlyMap<string, readonly ProblemItem[]>,
+): { errors: number; warnings: number } {
+  let errors = 0;
+  let warnings = 0;
+  for (const items of problems.values()) {
+    for (const item of items) {
+      if (item.severity === DIAGNOSTIC_SEVERITY.error) {
+        errors += 1;
+      } else if (item.severity === DIAGNOSTIC_SEVERITY.warning) {
+        warnings += 1;
+      }
+    }
+  }
+  return { errors, warnings };
+}
+
 // Records a file's current problems, replacing any prior set for that file. An
 // empty set removes the file from the map (its problems were resolved).
 export function setFileDiagnostics(diagnostics: FileDiagnostics): void {

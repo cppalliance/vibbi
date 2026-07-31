@@ -47,6 +47,36 @@ export function noteActiveEditorEdited(): void {
   setActiveEditorEdited((tick) => tick + 1);
 }
 
+// The active editor's primary cursor as 1-based (line, column), for the status
+// bar. Defaults to the document start until the active editor reports.
+const [activeCursor, setActiveCursor] = createSignal<{
+  line: number;
+  column: number;
+}>({ line: 1, column: 1 });
+export { activeCursor };
+
+// Records the cursor position reported by an editor, but only when it is the
+// active document, so the status bar tracks the focused editor. Converts the
+// panel's 0-based (line, character) to the status bar's 1-based (line, column).
+export function noteCursor(docId: string, line: number, character: number): void {
+  if (docId === documents.activeId) {
+    setActiveCursor({ line: line + 1, column: character + 1 });
+  }
+}
+
+// The 1-based (line, column) of a mounted view's primary cursor, or null when no
+// view is mounted for `docId`. Used to refresh the status bar on tab activation
+// (where no selection event fires).
+function cursorOfView(docId: string): { line: number; column: number } | null {
+  const view = viewForDoc(docId);
+  if (!view) {
+    return null;
+  }
+  const head = view.state.selection.main.head;
+  const line = view.state.doc.lineAt(head);
+  return { line: line.number, column: head - line.from + 1 };
+}
+
 // Scrolls the mounted view of `docId` to a 1-based (`line`, `column`). Public
 // entry for the Outline's click-to-jump; a no-op when no view is mounted.
 export function revealEditorPosition(
@@ -191,6 +221,12 @@ export function attachEditorTracking(api: DockviewApi): () => void {
     if (docId) {
       documents.setActive(docId);
       setActiveEditorDoc(documents.get(docId) ?? null);
+      // Refresh the status bar's Ln/Col to the newly focused editor (no
+      // selection event fires on a plain tab switch).
+      const cursor = cursorOfView(docId);
+      if (cursor) {
+        setActiveCursor(cursor);
+      }
     }
   });
   const removeSub = api.onDidRemovePanel((panel) => {

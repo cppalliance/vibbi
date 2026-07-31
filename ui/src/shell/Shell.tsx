@@ -17,13 +17,24 @@ import { dispatchKeybinding } from "../commands/keybindings";
 import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
-import { setSidebarTitle } from "../services/dock";
+import { languageLabel } from "../editor/language";
+import { diagnosticCounts, problemsByFile } from "../editor/lsp/diagnostics";
+import { activeCursor, activeEditorDoc } from "../services/editor";
+import { focusPanel, setSidebarTitle } from "../services/dock";
 import { initTheme } from "../services/theme";
 import { activeView, viewLabel } from "../services/workbench";
 import { formatZoomPercent, initZoom, resetZoom, zoom } from "../services/zoom";
 
 export default function Shell(): JSX.Element {
   registerBuiltinCommands();
+
+  // Live status-bar values derived from app state.
+  const counts = (): { errors: number; warnings: number } =>
+    diagnosticCounts(problemsByFile());
+  const language = (): string => {
+    const doc = activeEditorDoc();
+    return doc ? languageLabel(doc.languageId) : "";
+  };
 
   // Apply the persisted theme as early as possible so the shell paints in the
   // chosen theme; a first run (nothing persisted) resolves to the dark default.
@@ -69,14 +80,22 @@ export default function Shell(): JSX.Element {
           <i class="codicon codicon-git-branch" aria-hidden="true" />
           main
         </span>
-        <span class="vibbi-statusbar-item">
-          <i class="codicon codicon-error" aria-hidden="true" />0
-          <i class="codicon codicon-warning" aria-hidden="true" />0
+        <span
+          class="vibbi-statusbar-item"
+          title="Problems"
+          onClick={() => focusPanel("problems")}
+        >
+          <i class="codicon codicon-error" aria-hidden="true" />
+          {counts().errors}
+          <i class="codicon codicon-warning" aria-hidden="true" />
+          {counts().warnings}
         </span>
         <span class="vibbi-statusbar-spacer" />
-        <span>Ln 1, Col 1</span>
+        <span>
+          Ln {activeCursor().line}, Col {activeCursor().column}
+        </span>
         <span>UTF-8</span>
-        <span>Rust</span>
+        <span>{language()}</span>
         <span
           class="vibbi-statusbar-item"
           title="UI zoom"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizePublishDiagnostics } from "./diagnostics";
+import { diagnosticCounts, normalizePublishDiagnostics, type ProblemItem } from "./diagnostics";
 
 describe("normalizePublishDiagnostics", () => {
   it("normalizes a file's diagnostics with range starts", () => {
@@ -59,5 +59,27 @@ describe("normalizePublishDiagnostics", () => {
   it("returns null when the payload has no uri", () => {
     expect(normalizePublishDiagnostics({ diagnostics: [] })).toBeNull();
     expect(normalizePublishDiagnostics(null)).toBeNull();
+  });
+});
+
+describe("diagnosticCounts", () => {
+  const item = (severity: number): ProblemItem => ({
+    severity,
+    message: "m",
+    source: "",
+    line: 0,
+    character: 0,
+  });
+
+  it("totals errors and warnings across files, ignoring info/hint", () => {
+    const map = new Map<string, readonly ProblemItem[]>([
+      ["file:///a.rs", [item(1), item(2), item(3)]],
+      ["file:///b.rs", [item(1), item(4)]],
+    ]);
+    expect(diagnosticCounts(map)).toEqual({ errors: 2, warnings: 1 });
+  });
+
+  it("is zero for an empty map", () => {
+    expect(diagnosticCounts(new Map())).toEqual({ errors: 0, warnings: 0 });
   });
 });
