@@ -20,6 +20,7 @@ import { commands, events } from "../../bindings";
 import { roots } from "../../services/fs";
 import type { EditorDocument } from "../documents";
 import { lspLanguageFor, type LspServerKey } from "./languages";
+import { normalizeDocumentSymbols, type OutlineSymbol } from "./outline";
 import { pathToFileUri, workspaceRootFor } from "./uri";
 
 // Bridges one CodeMirror LSP client to one backend server. The client speaks in
@@ -167,4 +168,35 @@ export function editorLspExtension(doc: EditorDocument): Extension | null {
   }
   const client = ensureClient(language.server, rootPath);
   return client.plugin(pathToFileUri(doc.path), language.languageId);
+}
+
+// Requests the document symbols for `doc` from its language server and returns
+// them as an outline tree, or an empty tree when the document has no server, is
+// not file-backed, or the server has no symbols. The client must already exist
+// (the editor for `doc` created it); this waits for it to finish initializing
+// before asking. Any failure (an unsupported server, a timeout) resolves to an
+// empty tree rather than rejecting, so the Outline view degrades quietly.
+export async function documentSymbols(doc: EditorDocument): Promise<OutlineSymbol[]> {
+  if (!doc.path) {
+    return [];
+  }
+  const language = lspLanguageFor(doc.languageId);
+  if (!language) {
+    return [];
+  }
+  const client = clients.get(language.server);
+  if (!client) {
+    return [];
+  }
+  try {
+    await client.initializing;
+    const result = await client.request<{ textDocument: { uri: string } }, unknown>(
+      "textDocument/documentSymbol",
+      { textDocument: { uri: pathToFileUri(doc.path) } },
+    );
+    return normalizeDocumentSymbols(result);
+  } catch (error) {
+    console.warn("vibbi: documentSymbol request failed", error);
+    return [];
+  }
 }

@@ -1,0 +1,141 @@
+// Normalizes a language server's `textDocument/documentSymbol` response into the
+// editor's own outline tree, and maps LSP symbol kinds to Codicon glyphs. The
+// server may answer with either the hierarchical `DocumentSymbol[]` (rust-
+// analyzer, typescript-language-server) or the flat legacy `SymbolInformation[]`,
+// so this reads both shapes defensively from `unknown` - the response crosses a
+// process boundary and is not trusted to match a type. Pure (no DOM, no IPC), so
+// the parsing and the kind map are unit testable.
+
+// One node in the outline tree: a symbol with its jump target (0-based line and
+// character) and any nested symbols.
+export interface OutlineSymbol {
+  readonly name: string;
+  readonly detail: string;
+  readonly kind: number;
+  readonly line: number;
+  readonly character: number;
+  readonly children: readonly OutlineSymbol[];
+}
+
+// Reads a `{ line, character }` position from an unknown value, or null.
+function readPosition(value: unknown): { line: number; character: number } | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  const { line } = record;
+  const character = record["character"];
+  if (typeof line !== "number" || typeof character !== "number") {
+    return null;
+  }
+  return { line, character };
+}
+
+// Reads a range's start position from an unknown value, or null.
+function readRangeStart(value: unknown): { line: number; character: number } | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  return readPosition((value as Record<string, unknown>)["start"]);
+}
+
+// The best jump target for a symbol: a `DocumentSymbol` prefers its
+// `selectionRange` (the name), then `range`; a `SymbolInformation` uses its
+// `location.range`. Returns null when none is present.
+function readSymbolPosition(
+  record: Record<string, unknown>,
+): { line: number; character: number } | null {
+  const fromSelection = readRangeStart(record["selectionRange"]);
+  if (fromSelection) {
+    return fromSelection;
+  }
+  const fromRange = readRangeStart(record["range"]);
+  if (fromRange) {
+    return fromRange;
+  }
+  const location = record["location"];
+  if (typeof location === "object" && location !== null) {
+    return readRangeStart((location as Record<string, unknown>)["range"]);
+  }
+  return null;
+}
+
+// Normalizes one raw symbol (either shape) into an `OutlineSymbol`, or null when
+// it lacks a name or a usable position.
+function normalizeSymbol(item: unknown): OutlineSymbol | null {
+  if (typeof item !== "object" || item === null) {
+    return null;
+  }
+  const record = item as Record<string, unknown>;
+  const { name } = record;
+  if (typeof name !== "string") {
+    return null;
+  }
+  const position = readSymbolPosition(record);
+  if (!position) {
+    return null;
+  }
+  const kind = typeof record["kind"] === "number" ? record["kind"] : 0;
+  const detail = typeof record["detail"] === "string" ? record["detail"] : "";
+  return {
+    name,
+    detail,
+    kind,
+    line: position.line,
+    character: position.character,
+    children: normalizeDocumentSymbols(record["children"]),
+  };
+}
+
+// Normalizes a `textDocument/documentSymbol` response (of either shape) into the
+// outline tree. A non-array (including the `null` a server sends when it has no
+// symbols) yields an empty tree.
+export function normalizeDocumentSymbols(result: unknown): OutlineSymbol[] {
+  if (!Array.isArray(result)) {
+    return [];
+  }
+  const symbols: OutlineSymbol[] = [];
+  for (const item of result) {
+    const symbol = normalizeSymbol(item);
+    if (symbol) {
+      symbols.push(symbol);
+    }
+  }
+  return symbols;
+}
+
+// LSP `SymbolKind` (1-based) to the Codicon symbol glyph class VS Code/Cursor
+// use in the outline. An unknown kind falls back to the generic field glyph.
+const SYMBOL_KIND_ICONS: Readonly<Record<number, string>> = {
+  1: "symbol-file",
+  2: "symbol-module",
+  3: "symbol-namespace",
+  4: "symbol-package",
+  5: "symbol-class",
+  6: "symbol-method",
+  7: "symbol-property",
+  8: "symbol-field",
+  9: "symbol-constructor",
+  10: "symbol-enum",
+  11: "symbol-interface",
+  12: "symbol-function",
+  13: "symbol-variable",
+  14: "symbol-constant",
+  15: "symbol-string",
+  16: "symbol-numeric",
+  17: "symbol-boolean",
+  18: "symbol-array",
+  19: "symbol-object",
+  20: "symbol-key",
+  21: "symbol-null",
+  22: "symbol-enum-member",
+  23: "symbol-struct",
+  24: "symbol-event",
+  25: "symbol-operator",
+  26: "symbol-type-parameter",
+};
+
+// The Codicon class (without the `codicon-` prefix) for an LSP symbol kind.
+export function symbolKindIcon(kind: number): string {
+  return SYMBOL_KIND_ICONS[kind] ?? "symbol-field";
+}
