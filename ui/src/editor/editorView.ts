@@ -47,8 +47,8 @@ import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 
 import { gitBlameExtension } from "./blame";
 import { keywordCompletions } from "./completion";
-import { wordWrapField } from "./editorSettings";
 import type { EditorDocument } from "./documents";
+import { wordWrapField } from "./editorSettings";
 import { gitGutter } from "./gitGutter";
 import { languageExtension } from "./languageSupport";
 import { minimap } from "./minimap";
