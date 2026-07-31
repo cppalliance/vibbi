@@ -411,6 +411,33 @@ fn git_diff(
     }
 }
 
+/// Returns the committed (HEAD) contents of the file at `path` for the Source
+/// Control diff view, or `None` when it is untracked or not in a repository.
+///
+/// `path` is validated against the permitted roots before the repository is
+/// touched.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, the path escapes the roots,
+/// or reading the HEAD blob fails for a reason other than "not a repository".
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path argument to an owned String"
+)]
+fn git_head_file(state: State<'_, AppState>, path: String) -> Result<Option<String>, String> {
+    let resolved = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.resolve(Path::new(&path)).map_err(|e| e.to_string())?
+    };
+    match vibbi_fs::git::head_file(&resolved) {
+        Ok(content) => Ok(content),
+        Err(GitError::NotARepository) => Ok(None),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
 /// Lists the changed files across the workspace's git repositories for the
 /// Source Control view.
 ///
@@ -518,6 +545,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             list_files,
             git_diff,
             git_status,
+            git_head_file,
             browser::browser_create,
             browser::browser_destroy,
             browser::browser_navigate,
@@ -658,7 +686,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 42] = [
+    const ALL_COMMANDS: [&str; 43] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -677,6 +705,7 @@ mod tests {
         "list_files",
         "git_diff",
         "git_status",
+        "git_head_file",
         "browser_create",
         "browser_destroy",
         "browser_navigate",

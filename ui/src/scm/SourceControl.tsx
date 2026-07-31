@@ -11,6 +11,7 @@
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 
+import { openDiffPanel } from "../services/diff";
 import { openFile } from "../services/editor";
 import { onFsChange, roots } from "../services/fs";
 import { gitStatus, type GitStatusEntry } from "../services/git";
@@ -37,12 +38,19 @@ function relativeDir(path: string): string {
 
 function ChangeRow(props: { entry: GitStatusEntry }): JSX.Element {
   const badge = (): ReturnType<typeof statusBadge> => statusBadge(props.entry.status);
-  // A deleted file has nothing to open (there is no diff editor yet), so its row
-  // is inert rather than opening an editor onto a missing path (which errors).
+  // Clicking a row opens the most useful view for its status: a deleted file
+  // (no working copy) is inert; an untracked file has no HEAD to diff, so it
+  // opens directly; anything else opens the side-by-side diff against HEAD.
   const open = (): void => {
-    if (props.entry.status !== "deleted") {
-      void openFile(props.entry.path);
+    const { status, path } = props.entry;
+    if (status === "deleted") {
+      return;
     }
+    if (status === "untracked") {
+      void openFile(path);
+      return;
+    }
+    openDiffPanel(path);
   };
   return (
     <button

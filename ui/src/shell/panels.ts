@@ -240,5 +240,10 @@ export function createComponent(options: { name: string }): IContentRenderer {
       import("../chat/panel").then((m) => m.createChatPanel()),
     );
   }
+  if (options.name === "diff") {
+    return new LazyPanel(() =>
+      import("../diff/panel").then((m) => m.createDiffPanel()),
+    );
+  }
   return new PlaceholderPanel();
 }

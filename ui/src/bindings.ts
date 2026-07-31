@@ -196,6 +196,18 @@ export const commands = {
 	 */
 	gitStatus: () => __TAURI_INVOKE<GitStatusEntry[]>("git_status"),
 	/**
+	 *  Returns the committed (HEAD) contents of the file at `path` for the Source
+	 *  Control diff view, or `None` when it is untracked or not in a repository.
+	 * 
+	 *  `path` is validated against the permitted roots before the repository is
+	 *  touched.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, the path escapes the roots,
+	 *  or reading the HEAD blob fails for a reason other than "not a repository".
+	 */
+	gitHeadFile: (path: string) => __TAURI_INVOKE<string | null>("git_head_file", { path }),
+	/**
 	 *  Creates the native browser webview for `panel_id` over `rect`, loading the
 	 *  resolved `url`, and registers its session.
 	 * 

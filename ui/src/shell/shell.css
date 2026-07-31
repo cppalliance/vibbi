@@ -821,6 +821,21 @@ body,
   border-bottom: 3px solid transparent;
 }
 
+/* Diff panel: the side-by-side MergeView fills its Dockview panel */
+.vibbi-diff-panel {
+  height: 100%;
+  overflow: hidden;
+}
+
+.vibbi-diff-panel .cm-mergeView,
+.vibbi-diff-panel .cm-mergeViewEditors {
+  height: 100%;
+}
+
+.vibbi-diff-panel .cm-editor {
+  height: 100%;
+}
+
 /* Source Control view: the changed-files list */
 .vibbi-scm {
   display: flex;

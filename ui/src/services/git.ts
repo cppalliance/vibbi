@@ -26,6 +26,18 @@ export async function gitDiff(
   }
 }
 
+// The committed (HEAD) contents of the file at `path`, or null when it is
+// untracked, outside a repository, outside Tauri, or on failure - the diff view
+// then treats the "before" side as empty (a new-file diff).
+export async function gitHeadFile(path: string): Promise<string | null> {
+  try {
+    return await commands.gitHeadFile(path);
+  } catch (err) {
+    console.warn("git_head_file failed", path, err);
+    return null;
+  }
+}
+
 // Lists the workspace's changed files for the Source Control view. Returns an
 // empty list outside Tauri, outside a repository, or on any failure, so the
 // view degrades to "no changes" rather than an error.

@@ -36,6 +36,7 @@
     "allow-list-files",
     "allow-git-diff",
     "allow-git-status",
+    "allow-git-head-file",
     "allow-browser-create",
     "allow-browser-destroy",
     "allow-browser-navigate",

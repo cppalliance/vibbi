@@ -154,6 +154,37 @@ pub fn diff_against_head(path: &Path, buffer: &str) -> Result<Vec<GitLineChange>
     Ok(changes)
 }
 
+/// Returns the committed (HEAD) contents of the file at `path`, or `None` when
+/// it is not tracked in HEAD (a new or untracked file) or not in a repository.
+///
+/// Used by the Source Control diff view as the "before" side. The file must
+/// exist on disk (its path is canonicalized to locate it within the work tree);
+/// a deleted file has no on-disk path and is not diffed this way.
+///
+/// # Errors
+/// Returns [`GitError::NotARepository`] when `path` is not in a work tree, or
+/// [`GitError::Git`] if the HEAD blob cannot be read.
+pub fn head_file(path: &Path) -> Result<Option<String>, GitError> {
+    let repo = Repository::discover(path).map_err(|_| GitError::NotARepository)?;
+    let workdir = repo.workdir().ok_or(GitError::NotARepository)?;
+    let workdir_canon = workdir.canonicalize().map_err(|e| GitError::Git(e.to_string()))?;
+    let Ok(path_canon) = path.canonicalize() else {
+        return Ok(None);
+    };
+    let Ok(rel) = path_canon.strip_prefix(&workdir_canon) else {
+        return Ok(None);
+    };
+    let rel_str = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
+    match head_blob_content(&repo, Path::new(&rel_str))? {
+        Some(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
+        None => Ok(None),
+    }
+}
+
 /// Lists the changed files across every repository containing a workspace root,
 /// for the Source Control view. Each root's repository is discovered and its
 /// working-tree status collected; entries are filtered to files inside that
@@ -387,6 +418,23 @@ mod tests {
         assert_eq!(by_name("tracked.txt"), Some(GitFileStatus::Modified));
         assert_eq!(by_name("new.txt"), Some(GitFileStatus::Untracked));
         assert_eq!(entries.len(), 2);
+    }
+
+    #[test]
+    fn head_file_returns_committed_contents_and_none_for_untracked() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        init_repo_with_file(dir.path(), "a.txt", "committed\n");
+        // The working copy diverges, but HEAD still holds the committed text.
+        std::fs::write(dir.path().join("a.txt"), "working\n").expect("modify");
+        assert_eq!(
+            head_file(&dir.path().join("a.txt")).expect("head").as_deref(),
+            Some("committed\n"),
+        );
+        // An untracked file has no HEAD version.
+        std::fs::write(dir.path().join("new.txt"), "x\n").expect("write new");
+        assert!(head_file(&dir.path().join("new.txt"))
+            .expect("head new")
+            .is_none());
     }
 
     #[test]
