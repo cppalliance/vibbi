@@ -53,9 +53,8 @@ export default function Shell(): JSX.Element {
   // webview) is mounted; a first run resolves to 100%.
   onMount(() => {
     void initZoom();
-    // Seed editor preferences (word wrap) from the persisted settings; defaults
-    // to wrapping on when nothing is saved.
-    void initSettings().then((saved) => initEditorSettings(saved.wordWrap ?? true));
+    // Seed editor preferences (word wrap, font size) from persisted settings.
+    void initSettings().then((saved) => initEditorSettings(saved));
   });
 
   // Global keybindings: one handler dispatches every chord through the

@@ -11,7 +11,12 @@ import {
   goToDefinitionAction,
   renameSymbolAction,
 } from "../editor/lsp/actions";
-import { toggleWordWrap } from "../editor/editorSettings";
+import {
+  decreaseFontSize,
+  increaseFontSize,
+  resetFontSize,
+  toggleWordWrap,
+} from "../editor/editorSettings";
 import { openBrowserPanel } from "../services/browser";
 import { focusPart } from "../services/focusParts";
 import { newChatPanel } from "../services/chat";
@@ -247,6 +252,24 @@ export function registerBuiltinCommands(): void {
       category: "View",
       keybinding: "Alt+Z",
       run: () => toggleWordWrap(),
+    },
+    {
+      id: "editor.fontSizeIncrease",
+      title: "Increase Font Size",
+      category: "Editor",
+      run: () => increaseFontSize(),
+    },
+    {
+      id: "editor.fontSizeDecrease",
+      title: "Decrease Font Size",
+      category: "Editor",
+      run: () => decreaseFontSize(),
+    },
+    {
+      id: "editor.fontSizeReset",
+      title: "Reset Font Size",
+      category: "Editor",
+      run: () => resetFontSize(),
     },
     {
       id: "view.toggleTheme",

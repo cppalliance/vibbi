@@ -14,6 +14,8 @@ export interface Settings {
   readonly zoom?: number;
   // Whether the editor wraps long lines (VS Code `editor.wordWrap`).
   readonly wordWrap?: boolean;
+  // The editor font size in pixels (VS Code `editor.fontSize`).
+  readonly editorFontSize?: number;
 }
 
 // The last known settings, kept in memory so `updateSettings` can merge a
@@ -46,7 +48,12 @@ function parseSettings(raw: string): Settings {
     return {};
   }
   const obj = parsed as Record<string, unknown>;
-  const result: { theme?: Theme; zoom?: number; wordWrap?: boolean } = {};
+  const result: {
+    theme?: Theme;
+    zoom?: number;
+    wordWrap?: boolean;
+    editorFontSize?: number;
+  } = {};
   if (obj.theme === "dark" || obj.theme === "light") {
     result.theme = obj.theme;
   }
@@ -55,6 +62,9 @@ function parseSettings(raw: string): Settings {
   }
   if (typeof obj.wordWrap === "boolean") {
     result.wordWrap = obj.wordWrap;
+  }
+  if (typeof obj.editorFontSize === "number" && Number.isFinite(obj.editorFontSize)) {
+    result.editorFontSize = obj.editorFontSize;
   }
   return result;
 }

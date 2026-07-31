@@ -15,9 +15,57 @@ import { allViews } from "./viewSync";
 const [wordWrap, setWordWrapSignal] = createSignal(true);
 export { wordWrap };
 
+// The editor font size in pixels (VS Code `editor.fontSize`), distinct from the
+// whole-UI zoom. Clamped to a sane range on every change.
+const DEFAULT_FONT_SIZE = 14;
+const MIN_FONT_SIZE = 8;
+const MAX_FONT_SIZE = 40;
+const [fontSize, setFontSizeSignal] = createSignal(DEFAULT_FONT_SIZE);
+export { fontSize };
+
 // The compartment carrying the word-wrap extension in every editor state, so it
 // can be reconfigured per view without rebuilding the whole configuration.
 const wordWrapCompartment = new Compartment();
+
+// The compartment carrying the editor font-size theme.
+const fontSizeCompartment = new Compartment();
+
+// Clamps a requested font size to the supported range, rounded to whole pixels.
+function clampFontSize(px: number): number {
+  return Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, Math.round(px)));
+}
+
+// The theme extension that sets the editor's font size.
+function fontSizeTheme(px: number): Extension {
+  return EditorView.theme({ "&": { fontSize: `${px}px` } });
+}
+
+// The compartment entry a new view includes for the current font size.
+export function fontSizeField(): Extension {
+  return fontSizeCompartment.of(fontSizeTheme(fontSize()));
+}
+
+// Sets the editor font size (clamped), reconfigures every open editor, and
+// persists it.
+export function setFontSize(px: number): void {
+  const next = clampFontSize(px);
+  setFontSizeSignal(next);
+  for (const view of allViews()) {
+    view.dispatch({ effects: fontSizeCompartment.reconfigure(fontSizeTheme(next)) });
+  }
+  void updateSettings({ editorFontSize: next });
+}
+
+// Font-size step commands.
+export function increaseFontSize(): void {
+  setFontSize(fontSize() + 1);
+}
+export function decreaseFontSize(): void {
+  setFontSize(fontSize() - 1);
+}
+export function resetFontSize(): void {
+  setFontSize(DEFAULT_FONT_SIZE);
+}
 
 // The extension for the current word-wrap state (line wrapping on, or nothing).
 function wordWrapExtension(): Extension {
@@ -38,13 +86,27 @@ function reconfigureOpenViews(on: boolean): void {
   }
 }
 
-// Seeds the word-wrap state from the loaded settings at startup. Also
-// reconfigures any editor already open (the default-layout editors may be
-// created before this runs), so the seed applies regardless of ordering. Does
-// not persist (nothing changed from the user's perspective).
-export function initEditorSettings(wrap: boolean): void {
+// Seeds editor preferences (word wrap, font size) from the loaded settings at
+// startup, and reconfigures any editor already open (the default-layout editors
+// may be created before this runs) so the seed applies regardless of ordering.
+// Does not persist (nothing changed from the user's perspective).
+export function initEditorSettings(settings: {
+  readonly wordWrap?: boolean;
+  readonly editorFontSize?: number;
+}): void {
+  const wrap = settings.wordWrap ?? true;
+  const size = clampFontSize(settings.editorFontSize ?? DEFAULT_FONT_SIZE);
   setWordWrapSignal(wrap);
-  reconfigureOpenViews(wrap);
+  setFontSizeSignal(size);
+  const wrapExtension: Extension = wrap ? EditorView.lineWrapping : [];
+  for (const view of allViews()) {
+    view.dispatch({
+      effects: [
+        wordWrapCompartment.reconfigure(wrapExtension),
+        fontSizeCompartment.reconfigure(fontSizeTheme(size)),
+      ],
+    });
+  }
 }
 
 // Sets word wrap on or off: updates the signal, reconfigures every open editor,

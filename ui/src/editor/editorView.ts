@@ -48,7 +48,7 @@ import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 import { gitBlameExtension } from "./blame";
 import { keywordCompletions } from "./completion";
 import type { EditorDocument } from "./documents";
-import { wordWrapField } from "./editorSettings";
+import { fontSizeField, wordWrapField } from "./editorSettings";
 import { gitGutter } from "./gitGutter";
 import { languageExtension } from "./languageSupport";
 import { minimap } from "./minimap";
@@ -129,6 +129,8 @@ function baseExtensions(): Extension[] {
     // Word wrap lives in a compartment so "Toggle Word Wrap" can flip it on
     // every open editor at runtime; it seeds from the persisted setting.
     wordWrapField(),
+    // Editor font size, likewise compartmentalized so it can change at runtime.
+    fontSizeField(),
   ];
 }
 

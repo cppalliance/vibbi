@@ -56,10 +56,18 @@ describe("loadSettings validation", () => {
     expect(await loadSettings()).toEqual({ theme: "light", zoom: 1.4, wordWrap: false });
   });
 
-  it("drops a non-boolean wordWrap", async () => {
-    loadSettingsMock.mockResolvedValue(JSON.stringify({ wordWrap: "yes" }));
+  it("drops a non-boolean wordWrap and a non-numeric font size", async () => {
+    loadSettingsMock.mockResolvedValue(
+      JSON.stringify({ wordWrap: "yes", editorFontSize: "big" }),
+    );
     const { loadSettings } = await import("./settings");
     expect(await loadSettings()).toEqual({});
+  });
+
+  it("keeps a numeric editor font size", async () => {
+    loadSettingsMock.mockResolvedValue(JSON.stringify({ editorFontSize: 16 }));
+    const { loadSettings } = await import("./settings");
+    expect(await loadSettings()).toEqual({ editorFontSize: 16 });
   });
 
   it("drops an unknown theme and a non-numeric zoom", async () => {

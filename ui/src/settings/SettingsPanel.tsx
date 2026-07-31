@@ -5,7 +5,13 @@
 // a real settings schema/search can grow here later.
 import { For, type JSX } from "solid-js";
 
-import { setWordWrap, wordWrap } from "../editor/editorSettings";
+import {
+  decreaseFontSize,
+  fontSize,
+  increaseFontSize,
+  setWordWrap,
+  wordWrap,
+} from "../editor/editorSettings";
 import { chooseTheme, theme, type Theme } from "../services/theme";
 import {
   formatZoomPercent,
@@ -55,6 +61,34 @@ export default function SettingsPanel(): JSX.Element {
           checked={wordWrap()}
           onChange={(event) => setWordWrap(event.currentTarget.checked)}
         />
+      </section>
+
+      <section class="vibbi-settings-row">
+        <div class="vibbi-settings-label">
+          <div class="vibbi-settings-name">Editor Font Size</div>
+          <div class="vibbi-settings-desc">
+            The code editor's font size, in pixels ({fontSize()}px).
+          </div>
+        </div>
+        <div class="vibbi-settings-zoom">
+          <button
+            type="button"
+            onClick={() => decreaseFontSize()}
+            aria-label="Decrease font size"
+          >
+            <i class="codicon codicon-remove" aria-hidden="true" />
+          </button>
+          <button type="button" disabled>
+            {fontSize()}px
+          </button>
+          <button
+            type="button"
+            onClick={() => increaseFontSize()}
+            aria-label="Increase font size"
+          >
+            <i class="codicon codicon-add" aria-hidden="true" />
+          </button>
+        </div>
       </section>
 
       <section class="vibbi-settings-row">
