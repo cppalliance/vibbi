@@ -52,6 +52,13 @@ export const MENUS: readonly Menu[] = [
     items: [
       { commandId: "edit.findInFiles" },
       { separator: true },
+      { commandId: "editor.toggleLineComment" },
+      { commandId: "editor.toggleBlockComment" },
+      { commandId: "editor.moveLineUp" },
+      { commandId: "editor.moveLineDown" },
+      { commandId: "editor.copyLineDown" },
+      { commandId: "editor.deleteLine" },
+      { separator: true },
       { commandId: "editor.action.rename" },
       { commandId: "editor.action.formatDocument" },
       { commandId: "editor.action.goToDefinition" },

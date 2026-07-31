@@ -18,6 +18,17 @@ import {
   toggleInlineAiAuto,
   toggleWordWrap,
 } from "../editor/editorSettings";
+import {
+  editorCopyLineDown,
+  editorCopyLineUp,
+  editorDeleteLine,
+  editorIndentLess,
+  editorIndentMore,
+  editorMoveLineDown,
+  editorMoveLineUp,
+  toggleBlockCommentAction,
+  toggleLineComment,
+} from "../editor/editorActions";
 import { triggerInlineCompletion } from "../editor/inlineAi";
 import { openBrowserPanel } from "../services/browser";
 import { focusPart } from "../services/focusParts";
@@ -157,6 +168,69 @@ export function registerBuiltinCommands(): void {
       category: "Edit",
       keybinding: "Ctrl+Shift+F",
       run: () => showView("search"),
+    },
+    {
+      id: "editor.toggleLineComment",
+      title: "Toggle Line Comment",
+      category: "Editor",
+      keybinding: "Ctrl+/",
+      run: () => void toggleLineComment(),
+    },
+    {
+      id: "editor.toggleBlockComment",
+      title: "Toggle Block Comment",
+      category: "Editor",
+      keybinding: "Shift+Alt+A",
+      run: () => void toggleBlockCommentAction(),
+    },
+    {
+      id: "editor.moveLineUp",
+      title: "Move Line Up",
+      category: "Editor",
+      keybinding: "Alt+Up",
+      run: () => void editorMoveLineUp(),
+    },
+    {
+      id: "editor.moveLineDown",
+      title: "Move Line Down",
+      category: "Editor",
+      keybinding: "Alt+Down",
+      run: () => void editorMoveLineDown(),
+    },
+    {
+      id: "editor.copyLineUp",
+      title: "Copy Line Up",
+      category: "Editor",
+      keybinding: "Shift+Alt+Up",
+      run: () => void editorCopyLineUp(),
+    },
+    {
+      id: "editor.copyLineDown",
+      title: "Copy Line Down",
+      category: "Editor",
+      keybinding: "Shift+Alt+Down",
+      run: () => void editorCopyLineDown(),
+    },
+    {
+      id: "editor.deleteLine",
+      title: "Delete Line",
+      category: "Editor",
+      keybinding: "Ctrl+Shift+K",
+      run: () => void editorDeleteLine(),
+    },
+    {
+      id: "editor.indentMore",
+      title: "Indent Line",
+      category: "Editor",
+      keybinding: "Ctrl+]",
+      run: () => void editorIndentMore(),
+    },
+    {
+      id: "editor.indentLess",
+      title: "Outdent Line",
+      category: "Editor",
+      keybinding: "Ctrl+[",
+      run: () => void editorIndentLess(),
     },
     {
       id: "editor.action.rename",
