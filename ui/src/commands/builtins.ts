@@ -13,6 +13,7 @@ import {
 } from "../editor/lsp/actions";
 import { toggleWordWrap } from "../editor/editorSettings";
 import { openBrowserPanel } from "../services/browser";
+import { focusPart } from "../services/focusParts";
 import { newChatPanel } from "../services/chat";
 import { notifyInfo } from "../services/notifications";
 import { resetLayout } from "../services/dock";
@@ -193,6 +194,20 @@ export function registerBuiltinCommands(): void {
       category: "View",
       keybinding: "Ctrl+B",
       run: () => toggleSideBar(),
+    },
+    {
+      id: "workbench.focusNextPart",
+      title: "Focus Next Part",
+      category: "View",
+      keybinding: "F6",
+      run: () => focusPart(1),
+    },
+    {
+      id: "workbench.focusPreviousPart",
+      title: "Focus Previous Part",
+      category: "View",
+      keybinding: "Shift+F6",
+      run: () => focusPart(-1),
     },
     {
       id: "workbench.action.splitEditorRight",

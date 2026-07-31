@@ -53,10 +53,16 @@ describe("eventToChord", () => {
     expect(eventToChord(ev("Numpad0", { ctrlKey: true }))).toBe("Ctrl+0");
   });
 
-  it("returns null for a bare key (no Ctrl/Cmd/Alt) or an unmapped key", () => {
+  it("returns null for a bare letter/digit (no Ctrl/Cmd/Alt) or an unmapped key", () => {
     expect(eventToChord(ev("KeyP"))).toBeNull();
-    expect(eventToChord(ev("F5", { ctrlKey: true }))).toBeNull();
+    expect(eventToChord(ev("Digit5"))).toBeNull();
     expect(eventToChord(ev("ControlLeft", { ctrlKey: true }))).toBeNull();
+  });
+
+  it("treats a function key as a shortcut with or without modifiers", () => {
+    expect(eventToChord(ev("F6"))).toBe("F6");
+    expect(eventToChord(ev("F6", { shiftKey: true }))).toBe("Shift+F6");
+    expect(eventToChord(ev("F12", { ctrlKey: true }))).toBe("Ctrl+F12");
   });
 });
 

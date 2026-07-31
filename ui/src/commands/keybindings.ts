@@ -23,6 +23,8 @@ export const KEYBINDINGS: readonly Keybinding[] = [
   { chord: "Ctrl+Shift+F", command: "edit.findInFiles" },
   { chord: "Ctrl+B", command: "view.toggleSideBar" },
   { chord: "Ctrl+,", command: "preferences.open" },
+  { chord: "F6", command: "workbench.focusNextPart" },
+  { chord: "Shift+F6", command: "workbench.focusPreviousPart" },
   { chord: "Ctrl+Shift+B", command: "browser.open" },
   { chord: "Ctrl+N", command: "file.new" },
   { chord: "Ctrl+S", command: "file.save" },
@@ -52,6 +54,12 @@ const CODE_TOKENS: Readonly<Record<string, string>> = {
   Numpad0: "0",
 };
 
+// Whether a chord token is a function key (F1-F12), which - unlike a letter or
+// digit - is a shortcut even without a modifier, never typing.
+function isFunctionKey(token: string): boolean {
+  return /^F([1-9]|1[0-2])$/.test(token);
+}
+
 // The chord token for a physical key code, or null when it is not a bindable
 // key (a bare modifier, an unmapped key).
 function keyToken(code: string): string | null {
@@ -60,6 +68,9 @@ function keyToken(code: string): string | null {
   }
   if (/^Digit[0-9]$/.test(code)) {
     return code.slice(5);
+  }
+  if (isFunctionKey(code)) {
+    return code;
   }
   return CODE_TOKENS[code] ?? null;
 }
@@ -83,7 +94,9 @@ export function eventToChord(event: ChordEvent): string | null {
     return null;
   }
   const ctrl = event.ctrlKey || event.metaKey;
-  if (!ctrl && !event.altKey) {
+  // A bare letter/digit is typing, not a shortcut - it needs Ctrl/Cmd or Alt.
+  // A function key (F6, etc.) is always a shortcut, so it is allowed on its own.
+  if (!ctrl && !event.altKey && !isFunctionKey(token)) {
     return null;
   }
   const parts: string[] = [];
