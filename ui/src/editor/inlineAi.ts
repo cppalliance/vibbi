@@ -141,16 +141,22 @@ export async function triggerInlineCompletion(): Promise<void> {
   const prefix = doc.sliceString(Math.max(0, head - MAX_PREFIX), head);
   const suffix = doc.sliceString(head, Math.min(doc.length, head + MAX_SUFFIX));
   const language = activeEditorDoc()?.languageId ?? "plaintext";
-  const startLength = doc.length;
 
   try {
     const text = await commands.aiComplete(prefix, suffix, language);
     if (text === "") {
       return;
     }
-    // Only show it if the document and cursor are unchanged since the request,
-    // so a stale suggestion never lands at the wrong place.
-    if (view.state.doc.length !== startLength || view.state.selection.main.head !== head) {
+    // Only show it if the cursor and the surrounding context are unchanged since
+    // the request. Comparing the prefix text (not just the document length)
+    // rejects an edit-then-different-edit that happens to leave the length and
+    // caret where they were, so a stale suggestion never lands at the wrong place.
+    const current = view.state;
+    if (current.selection.main.head !== head) {
+      return;
+    }
+    const currentPrefix = current.doc.sliceString(Math.max(0, head - MAX_PREFIX), head);
+    if (currentPrefix !== prefix) {
       return;
     }
     view.dispatch({ effects: setInlineSuggestion.of({ text, pos: head }) });
