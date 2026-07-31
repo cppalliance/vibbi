@@ -130,6 +130,8 @@ pub(crate) async fn lsp_start(
 
     let server = tauri::async_runtime::spawn_blocking(move || {
         LspServer::spawn(program, &args, &cwd, move |message| {
+            // A failed emit means the main webview is gone (app shutting down);
+            // there is nowhere to deliver the message, so dropping it is correct.
             let _ = LspMessage { id, message }.emit_to(&emit_app, MAIN_WINDOW_LABEL);
         })
     })
@@ -194,4 +196,30 @@ pub(crate) async fn lsp_stop(
             .map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::server_command;
+
+    #[test]
+    fn rust_resolves_to_rust_analyzer_with_no_arguments() {
+        let (program, args) = server_command("rust").expect("rust is configured");
+        assert_eq!(program, "rust-analyzer");
+        assert!(args.is_empty());
+    }
+
+    #[test]
+    fn typescript_and_javascript_resolve_to_a_server() {
+        // Both share one server; the exact program/args differ by platform, so
+        // this only asserts a server is configured (the launch is covered by the
+        // Windows-vs-other branch in `server_command`).
+        assert!(server_command("typescript").is_some());
+        assert!(server_command("javascript").is_some());
+    }
+
+    #[test]
+    fn an_unconfigured_language_resolves_to_nothing() {
+        assert!(server_command("cobol").is_none());
+    }
 }

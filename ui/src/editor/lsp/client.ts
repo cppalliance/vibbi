@@ -28,17 +28,33 @@ import { pathToFileUri, workspaceRootFor } from "./uri";
 // this server's id) to the client's handlers.
 //
 // The backend `lsp_start` is async, so the server id is not known when the
-// client immediately sends its `initialize` request: messages are queued until
-// the id arrives, then flushed. The `lsp://message` listener is registered
-// before the server starts so no early notification is missed.
+// client immediately sends its `initialize` request. Sends are chained onto a
+// single promise that first awaits the server id (`ready`), so they reach the
+// server in call order despite each invoke being independently async - ordering
+// matters, since LSP requires `initialize` before anything else. The
+// `lsp://message` listener is registered before the server starts so no early
+// notification is missed.
 class BackendTransport implements Transport {
   private id: number | null = null;
-  private readonly outbox: string[] = [];
   private readonly handlers = new Set<(value: string) => void>();
   private unlisten: UnlistenFn | null = null;
   private disposed = false;
+  // Resolves with the server id once started (rejects if start fails or the
+  // transport is disposed first). Every send awaits it before writing.
+  private readonly ready: Promise<number>;
+  private resolveReady!: (id: number) => void;
+  private rejectReady!: (reason: unknown) => void;
+  // The tail of the ordered send chain; each send appends to it.
+  private sendChain: Promise<void> = Promise.resolve();
 
   constructor(server: LspServerKey, rootPath: string) {
+    this.ready = new Promise<number>((resolve, reject) => {
+      this.resolveReady = resolve;
+      this.rejectReady = reject;
+    });
+    // A rejected `ready` that no send happens to await must not surface as an
+    // unhandled rejection; the sends that do await it still see the rejection.
+    this.ready.catch(() => {});
     void this.start(server, rootPath);
   }
 
@@ -59,26 +75,28 @@ class BackendTransport implements Transport {
     try {
       const id = await commands.lspStart(server, rootPath);
       if (this.disposed) {
-        void commands.lspStop(id);
+        void commands.lspStop(id).catch(() => {});
         return;
       }
       this.id = id;
-      // Flush anything the client queued before the server id was known.
-      for (const message of this.outbox) {
-        void commands.lspSend(id, message);
-      }
-      this.outbox.length = 0;
+      this.resolveReady(id);
     } catch (error) {
       console.error(`vibbi: failed to start ${server} language server`, error);
+      this.rejectReady(error);
     }
   }
 
   send(message: string): void {
-    if (this.id !== null) {
-      void commands.lspSend(this.id, message);
-    } else {
-      this.outbox.push(message);
-    }
+    // Append to the chain so writes reach the server strictly in call order,
+    // after the server id is known. A failure is logged, not left to float.
+    this.sendChain = this.sendChain
+      .then(async () => {
+        const id = await this.ready;
+        await commands.lspSend(id, message);
+      })
+      .catch((error: unknown) => {
+        console.error("vibbi: failed to send LSP message", error);
+      });
   }
 
   subscribe(handler: (value: string) => void): void {
@@ -96,9 +114,11 @@ class BackendTransport implements Transport {
     this.unlisten?.();
     this.unlisten = null;
     if (this.id !== null) {
-      void commands.lspStop(this.id);
+      void commands.lspStop(this.id).catch(() => {});
       this.id = null;
     }
+    // Unblock any queued sends so they reject-and-log rather than hang forever.
+    this.rejectReady(new Error("LSP transport disposed"));
   }
 }
 

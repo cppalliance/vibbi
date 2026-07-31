@@ -84,7 +84,22 @@ impl LspServer {
 
     /// Terminates the server and joins its reader thread. Idempotent-ish: safe
     /// to call once; the reader is taken so a second call does nothing.
+    ///
+    /// On Windows the server may be launched through a `cmd /c` shim (the npm
+    /// `typescript-language-server.cmd`), which spawns the real server as a
+    /// grandchild that `Child::kill` would orphan. The whole process tree is
+    /// killed by id first so no grandchild survives.
     pub fn shutdown(&mut self) {
+        #[cfg(windows)]
+        {
+            let pid = self.child.id();
+            let _ = Command::new("taskkill")
+                .args(["/T", "/F", "/PID", &pid.to_string()])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
         if let Some(reader) = self.reader.take() {
@@ -96,5 +111,23 @@ impl LspServer {
 impl Drop for LspServer {
     fn drop(&mut self) {
         self.shutdown();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spawning_a_missing_program_reports_a_spawn_error() {
+        // A program that cannot exist on PATH exercises the spawn failure path
+        // portably (no reliance on a real language server being installed).
+        let result = LspServer::spawn(
+            "vibbi-nonexistent-language-server-xyz",
+            &[],
+            Path::new("."),
+            |_| {},
+        );
+        assert!(matches!(result, Err(LspError::Spawn(_))));
     }
 }

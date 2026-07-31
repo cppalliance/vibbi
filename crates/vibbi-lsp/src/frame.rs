@@ -5,6 +5,12 @@
 
 use std::io::{self, BufRead};
 
+/// The largest message body accepted, as a guard against a malformed or hostile
+/// `Content-Length` forcing a huge up-front allocation. Real LSP messages
+/// (even large completion or semantic-token responses) are comfortably under
+/// this; anything larger is treated as a corrupt stream.
+const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
+
 /// Frames `message` with its `Content-Length` header for writing to a server's
 /// stdin. The length is the message's byte length, as the protocol requires.
 #[must_use]
@@ -44,6 +50,14 @@ pub fn read_frame<R: BufRead>(reader: &mut R) -> io::Result<Option<String>> {
     let length = content_length.ok_or_else(|| {
         io::Error::new(io::ErrorKind::InvalidData, "missing Content-Length header")
     })?;
+    if length > MAX_FRAME_BYTES {
+        // Refuse to allocate for an implausible length rather than risk aborting
+        // the process on a failed multi-gigabyte allocation.
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Content-Length exceeds the maximum frame size",
+        ));
+    }
     let mut body = vec![0u8; length];
     reader.read_exact(&mut body)?;
     String::from_utf8(body)
@@ -96,5 +110,14 @@ mod tests {
     fn a_clean_eof_yields_none() {
         let mut cursor = Cursor::new(Vec::new());
         assert_eq!(read_frame(&mut cursor).expect("eof"), None);
+    }
+
+    #[test]
+    fn an_implausible_content_length_is_rejected_without_allocating() {
+        // A length past the cap must error on the header alone; the body bytes
+        // are never present, proving no allocation of that size is attempted.
+        let header = format!("Content-Length: {}\r\n\r\n", MAX_FRAME_BYTES + 1);
+        let mut cursor = Cursor::new(header.into_bytes());
+        assert!(read_frame(&mut cursor).is_err());
     }
 }

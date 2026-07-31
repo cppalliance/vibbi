@@ -8,3 +8,6 @@ dist/
 # OS / editor cruft
 .DS_Store
 Thumbs.db
+
+# Vibe-loop scratch: overwritten each review cycle, never committed
+vibe-review.md
