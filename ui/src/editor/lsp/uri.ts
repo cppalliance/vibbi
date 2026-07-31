@@ -25,6 +25,34 @@ export function pathToFileUri(path: string): string {
   return isWindowsDrive ? `file:///${body}` : `file://${body}`;
 }
 
+// Converts a `file://` URI back to an OS path (the inverse of `pathToFileUri`),
+// for opening a file the language server referred to by URI (e.g. a diagnostic's
+// location). A Windows drive URI (`file:///C:/a/b`) becomes `C:\a\b`; a POSIX URI
+// (`file:///a/b`) becomes `/a/b`. Each segment is percent-decoded. A non-`file:`
+// string is returned unchanged.
+export function fileUriToPath(uri: string): string {
+  if (!uri.startsWith("file://")) {
+    return uri;
+  }
+  const afterScheme = uri.slice("file://".length);
+  const decoded = afterScheme
+    .split("/")
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment);
+      } catch {
+        return segment;
+      }
+    })
+    .join("/");
+  // A Windows drive path arrives as "/C:/a/b": drop the leading slash and use
+  // backslash separators. A POSIX path ("/a/b") is kept as-is.
+  if (/^\/[A-Za-z]:/.test(decoded)) {
+    return decoded.slice(1).replace(/\//g, "\\");
+  }
+  return decoded;
+}
+
 // Picks the workspace root that `path` lives in, from `rootPaths`. Returns the
 // longest matching root (so a nested root wins over its parent); when no root
 // contains the path, falls back to the first root, or null when there are none.

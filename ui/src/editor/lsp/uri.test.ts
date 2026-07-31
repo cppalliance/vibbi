@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pathToFileUri, workspaceRootFor } from "./uri";
+import { fileUriToPath, pathToFileUri, workspaceRootFor } from "./uri";
 
 describe("pathToFileUri", () => {
   it("converts a Windows drive path, keeping the drive colon literal", () => {
@@ -19,6 +19,24 @@ describe("pathToFileUri", () => {
 
   it("converts a POSIX absolute path", () => {
     expect(pathToFileUri("/home/u/main.rs")).toBe("file:///home/u/main.rs");
+  });
+});
+
+describe("fileUriToPath", () => {
+  it("round-trips a Windows drive path", () => {
+    expect(fileUriToPath("file:///C:/Users/me/main.rs")).toBe(
+      "C:\\Users\\me\\main.rs",
+    );
+    expect(fileUriToPath(pathToFileUri("C:\\a b\\x.ts"))).toBe("C:\\a b\\x.ts");
+  });
+
+  it("round-trips a POSIX path and decodes escapes", () => {
+    expect(fileUriToPath("file:///home/u/main.rs")).toBe("/home/u/main.rs");
+    expect(fileUriToPath("file:///home/a%20b/x.ts")).toBe("/home/a b/x.ts");
+  });
+
+  it("returns a non-file URI unchanged", () => {
+    expect(fileUriToPath("https://example.com/x")).toBe("https://example.com/x");
   });
 });
 

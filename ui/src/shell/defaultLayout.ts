@@ -50,9 +50,8 @@ export function buildDefaultLayout(api: DockviewApi): void {
   });
   api.addPanel({
     id: "problems",
-    component: "placeholder",
+    component: "problems",
     title: "Problems",
-    params: { label: "Problems" },
     position: { referencePanel: terminal.id, direction: "within" },
   });
   api.addPanel({

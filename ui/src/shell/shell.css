@@ -1163,6 +1163,77 @@ body,
   font-size: 12px;
 }
 
+/* Problems panel: aggregated LSP diagnostics grouped by file */
+.vibbi-problems {
+  height: 100%;
+  overflow: auto;
+  padding: 4px 0;
+}
+
+.vibbi-problems-empty {
+  padding: 8px 12px;
+  color: var(--vibbi-fg-dim);
+  font-size: var(--vibbi-font-size-sm);
+}
+
+.vibbi-problems-filename {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  color: var(--vibbi-fg-dim);
+  font-size: 12px;
+}
+
+.vibbi-problems-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 10px 2px 24px;
+  background: none;
+  border: none;
+  color: var(--vibbi-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vibbi-problems-row:hover {
+  background: var(--vibbi-selected);
+}
+
+.vibbi-problems-row .codicon {
+  flex: 0 0 auto;
+}
+
+.vibbi-problem-error {
+  color: var(--editor-git-deleted);
+}
+
+.vibbi-problem-warning {
+  color: var(--editor-git-modified);
+}
+
+.vibbi-problem-info {
+  color: var(--vibbi-accent);
+}
+
+.vibbi-problems-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vibbi-problems-src,
+.vibbi-problems-pos {
+  flex: 0 0 auto;
+  color: var(--vibbi-fg-dim);
+  font-size: 12px;
+}
+
 /* Modal confirmation (delete, and any other are-you-sure flow) */
 .vibbi-confirm {
   width: min(420px, 90vw);

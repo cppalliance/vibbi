@@ -19,6 +19,10 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 import { commands, events } from "../../bindings";
 import { roots } from "../../services/fs";
 import type { EditorDocument } from "../documents";
+import {
+  normalizePublishDiagnostics,
+  setFileDiagnostics,
+} from "./diagnostics";
 import { lspLanguageFor, type LspServerKey } from "./languages";
 import { normalizeDocumentSymbols, type OutlineSymbol } from "./outline";
 import { pathToFileUri, workspaceRootFor } from "./uri";
@@ -140,6 +144,18 @@ function ensureClient(server: LspServerKey, rootPath: string): LSPClient {
     // The bundle brings server-backed completion, hover, signature help,
     // diagnostics, and the format/rename/jump/find-references keymaps.
     extensions: languageServerExtensions(),
+    // Capture published diagnostics for the Problems panel. Returning false lets
+    // the bundle's own diagnostics handler still run, so the editor squiggles are
+    // unaffected - this only aggregates.
+    notificationHandlers: {
+      "textDocument/publishDiagnostics": (_client, params: unknown): boolean => {
+        const parsed = normalizePublishDiagnostics(params);
+        if (parsed) {
+          setFileDiagnostics(parsed);
+        }
+        return false;
+      },
+    },
   });
   client.connect(new BackendTransport(server, rootPath));
   clients.set(server, client);

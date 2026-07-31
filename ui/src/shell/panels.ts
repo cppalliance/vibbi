@@ -17,6 +17,7 @@ import { refreshGitGutter } from "../editor/gitGutter";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
 import { editorLspExtension } from "../editor/lsp/client";
 import { MarkdownPreview } from "../editor/markdownPreview";
+import Problems from "../problems/Problems";
 import SideBar from "./SideBar";
 import { SolidPanel } from "./SolidPanel";
 import {
@@ -283,6 +284,9 @@ export function createComponent(options: { name: string }): IContentRenderer {
   }
   if (options.name === "editor") {
     return new EditorPanel();
+  }
+  if (options.name === "problems") {
+    return new SolidPanel(Problems);
   }
   if (options.name === "browser") {
     return new LazyPanel(() =>
