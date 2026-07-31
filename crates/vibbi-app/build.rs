@@ -27,6 +27,7 @@ fn main() {
             "git_head_file",
             "git_commit",
             "git_discard",
+            "git_blame",
             "browser_create",
             "browser_destroy",
             "browser_navigate",

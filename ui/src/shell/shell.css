@@ -821,6 +821,16 @@ body,
   border-bottom: 3px solid transparent;
 }
 
+/* Current-line git blame annotation at the end of the active line */
+.cm-blame-annotation {
+  margin-left: 2.5em;
+  color: var(--vibbi-fg-dim);
+  opacity: 0.72;
+  font-style: italic;
+  user-select: none;
+  pointer-events: none;
+}
+
 /* Markdown preview: a per-file toggle and the rendered overlay */
 .vibbi-editor-panel {
   position: relative;

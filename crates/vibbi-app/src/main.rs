@@ -22,7 +22,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_specta::Event;
 use vibbi_core::AppInfo;
-use vibbi_fs::git::{GitError, GitLineChange, GitStatusEntry};
+use vibbi_fs::git::{GitBlameHunk, GitError, GitLineChange, GitStatusEntry};
 use vibbi_fs::search::{SearchOptions, SearchResults};
 use vibbi_fs::watcher::{ChangeEvent, RootWatcher};
 use vibbi_fs::workspace::{self, DirEntry, Workspace, WorkspaceRoot};
@@ -455,6 +455,33 @@ fn git_commit(state: State<'_, AppState>, message: String) -> Result<(), String>
     }
 }
 
+/// Blames the file at `path`, returning per-line-run commit attribution for the
+/// editor's current-line blame annotation.
+///
+/// `path` is validated against the permitted roots before the repository is
+/// touched. A file outside a repository or not tracked yields an empty list.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, the path escapes the roots,
+/// or the blame fails for a reason other than "not a repository".
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path argument to an owned String"
+)]
+fn git_blame(state: State<'_, AppState>, path: String) -> Result<Vec<GitBlameHunk>, String> {
+    let resolved = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.resolve(Path::new(&path)).map_err(|e| e.to_string())?
+    };
+    match vibbi_fs::git::blame(&resolved) {
+        Ok(hunks) => Ok(hunks),
+        Err(GitError::NotARepository) => Ok(Vec::new()),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
 /// Discards the working-tree changes to the file at `path`: an untracked file
 /// is moved to the OS trash; a tracked file is reverted to its HEAD contents.
 ///
@@ -616,6 +643,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             git_head_file,
             git_commit,
             git_discard,
+            git_blame,
             browser::browser_create,
             browser::browser_destroy,
             browser::browser_navigate,
@@ -756,7 +784,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 45] = [
+    const ALL_COMMANDS: [&str; 46] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -778,6 +806,7 @@ mod tests {
         "git_head_file",
         "git_commit",
         "git_discard",
+        "git_blame",
         "browser_create",
         "browser_destroy",
         "browser_navigate",

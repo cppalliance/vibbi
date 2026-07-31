@@ -72,6 +72,24 @@ pub struct GitStatusEntry {
     pub status: GitFileStatus,
 }
 
+/// One contiguous run of lines attributed to a single commit, for the editor's
+/// current-line blame annotation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct GitBlameHunk {
+    /// The 1-based first line of the run in the committed file.
+    pub start_line: u32,
+    /// How many consecutive lines the run covers.
+    pub line_count: u32,
+    /// The commit author's name.
+    pub author: String,
+    /// The author time, in Unix seconds.
+    pub time: i64,
+    /// The commit's one-line summary.
+    pub summary: String,
+    /// The abbreviated (8-char) commit id.
+    pub commit: String,
+}
+
 /// Errors produced while diffing a file against HEAD.
 ///
 /// Marked `#[non_exhaustive]` so new failure modes can be added later. The
@@ -235,6 +253,68 @@ pub fn commit(root: &Path, message: &str) -> Result<(), GitError> {
     let parents: Vec<&git2::Commit> = parent.iter().collect();
     repo.commit(Some("HEAD"), &signature, &signature, message, &tree, &parents)?;
     Ok(())
+}
+
+/// Blames the file at `path`, returning the commit attribution for each run of
+/// lines (author, author time, one-line summary, short commit id), for the
+/// editor's current-line blame annotation.
+///
+/// Blames the committed history (as of HEAD); a file not tracked in the
+/// repository, or outside one, yields an empty list rather than an error.
+/// Line numbers are those of the committed file, so uncommitted edits shift the
+/// mapping until saved and committed.
+///
+/// # Errors
+/// Returns [`GitError::NotARepository`] when `path` is not in a work tree, or
+/// [`GitError::Git`] if the path cannot be located in the work tree.
+pub fn blame(path: &Path) -> Result<Vec<GitBlameHunk>, GitError> {
+    let repo = Repository::discover(path).map_err(|_| GitError::NotARepository)?;
+    let workdir = repo.workdir().ok_or(GitError::NotARepository)?;
+    let workdir_canon = workdir.canonicalize().map_err(|e| GitError::Git(e.to_string()))?;
+    let Ok(path_canon) = path.canonicalize() else {
+        return Ok(Vec::new());
+    };
+    let Ok(rel) = path_canon.strip_prefix(&workdir_canon) else {
+        return Ok(Vec::new());
+    };
+    let rel_str = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
+
+    // A new/untracked file has no committed history to blame; treat as empty.
+    let Ok(blame) = repo.blame_file(Path::new(&rel_str), None) else {
+        return Ok(Vec::new());
+    };
+
+    let mut hunks = Vec::with_capacity(blame.len());
+    for index in 0..blame.len() {
+        let Some(hunk) = blame.get_index(index) else {
+            continue;
+        };
+        let commit_id = hunk.final_commit_id();
+        let (author, time, summary) = match repo.find_commit(commit_id) {
+            Ok(commit) => {
+                let sig = commit.author();
+                (
+                    sig.name().unwrap_or("Unknown").to_owned(),
+                    sig.when().seconds(),
+                    commit.summary().unwrap_or("").to_owned(),
+                )
+            }
+            Err(_) => ("Unknown".to_owned(), 0, String::new()),
+        };
+        hunks.push(GitBlameHunk {
+            start_line: u32::try_from(hunk.final_start_line()).unwrap_or(0),
+            line_count: u32::try_from(hunk.lines_in_hunk()).unwrap_or(0),
+            author,
+            time,
+            summary,
+            commit: commit_id.to_string().chars().take(8).collect(),
+        });
+    }
+    Ok(hunks)
 }
 
 /// Discards the working-tree changes to the file at `path`: an untracked file
@@ -697,6 +777,27 @@ mod tests {
         assert!(status(&[dir.path().to_path_buf()])
             .expect("status")
             .is_empty());
+    }
+
+    #[test]
+    fn blame_attributes_committed_lines() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        init_repo_with_file(dir.path(), "a.txt", "one\ntwo\n");
+
+        let hunks = blame(&dir.path().join("a.txt")).expect("blame");
+        assert!(!hunks.is_empty());
+        // The committed lines are attributed to the init commit's author.
+        let covers_line_1 = hunks
+            .iter()
+            .find(|h| h.start_line <= 1 && 1 < h.start_line + h.line_count)
+            .expect("hunk for line 1");
+        assert_eq!(covers_line_1.author, "Test");
+        assert_eq!(covers_line_1.summary, "init");
+        assert_eq!(covers_line_1.commit.len(), 8);
+
+        // An untracked file yields no blame rather than an error.
+        std::fs::write(dir.path().join("new.txt"), "x\n").expect("write");
+        assert!(blame(&dir.path().join("new.txt")).expect("blame new").is_empty());
     }
 
     #[test]

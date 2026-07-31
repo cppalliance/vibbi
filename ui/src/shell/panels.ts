@@ -9,6 +9,7 @@ import type {
 } from "dockview-core";
 import type { EditorView } from "@codemirror/view";
 
+import { refreshBlame } from "../editor/blame";
 import { createEditorView } from "../editor/editorView";
 import { refreshGitGutter } from "../editor/gitGutter";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
@@ -138,11 +139,12 @@ class EditorPanel implements IContentRenderer {
     this.gitTimer = window.setTimeout(() => this.refreshGit(), 400);
   }
 
-  // Recomputes the git gutter for the backing file, if any. A no-op for an
-  // untitled buffer (no path to diff).
+  // Recomputes the git gutter and the current-line blame for the backing file,
+  // if any. A no-op for an untitled buffer (no path).
   private refreshGit(): void {
     if (this.view && this.path) {
       void refreshGitGutter(this.view, this.path);
+      void refreshBlame(this.view, this.path);
     }
   }
 

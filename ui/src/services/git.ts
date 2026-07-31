@@ -2,9 +2,15 @@
 // powers the editor gutter change bars. A file outside a repository (or any
 // diff failure) yields no changes, so the gutter simply stays empty rather than
 // surfacing an error - git is an enhancement, never required.
-import { commands, type GitLineChange, type GitStatusEntry } from "../bindings";
+import {
+  commands,
+  type GitBlameHunk,
+  type GitLineChange,
+  type GitStatusEntry,
+} from "../bindings";
 
 export type {
+  GitBlameHunk,
   GitChangeKind,
   GitFileStatus,
   GitLineChange,
@@ -51,6 +57,18 @@ export async function gitCommit(message: string): Promise<void> {
 // which the caller surfaces - errors are NOT swallowed.
 export async function gitDiscard(path: string): Promise<void> {
   await commands.gitDiscard(path);
+}
+
+// Blames the file at `path` for the editor's current-line annotation. Returns
+// an empty list outside Tauri, outside a repository, for an untracked file, or
+// on failure, so the annotation is simply absent.
+export async function gitBlame(path: string): Promise<GitBlameHunk[]> {
+  try {
+    return await commands.gitBlame(path);
+  } catch (err) {
+    console.warn("git_blame failed", path, err);
+    return [];
+  }
 }
 
 // Lists the workspace's changed files for the Source Control view. Returns an

@@ -235,6 +235,18 @@ export const commands = {
 	 */
 	gitDiscard: (path: string) => __TAURI_INVOKE<null>("git_discard", { path }),
 	/**
+	 *  Blames the file at `path`, returning per-line-run commit attribution for the
+	 *  editor's current-line blame annotation.
+	 * 
+	 *  `path` is validated against the permitted roots before the repository is
+	 *  touched. A file outside a repository or not tracked yields an empty list.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, the path escapes the roots,
+	 *  or the blame fails for a reason other than "not a repository".
+	 */
+	gitBlame: (path: string) => __TAURI_INVOKE<GitBlameHunk[]>("git_blame", { path }),
+	/**
 	 *  Creates the native browser webview for `panel_id` over `rect`, loading the
 	 *  resolved `url`, and registers its session.
 	 * 
@@ -654,6 +666,25 @@ export type FileMatches = {
  *  name so it is unchanged from earlier milestones.
  */
 export type FsChangeEvent = ChangeEvent;
+
+/**
+ *  One contiguous run of lines attributed to a single commit, for the editor's
+ *  current-line blame annotation.
+ */
+export type GitBlameHunk = {
+	/**  The 1-based first line of the run in the committed file. */
+	start_line: number,
+	/**  How many consecutive lines the run covers. */
+	line_count: number,
+	/**  The commit author's name. */
+	author: string,
+	/**  The author time, in Unix seconds. */
+	time: number,
+	/**  The commit's one-line summary. */
+	summary: string,
+	/**  The abbreviated (8-char) commit id. */
+	commit: string,
+};
 
 /**  How a run of lines changed relative to the file's HEAD version. */
 export type GitChangeKind = 

@@ -39,6 +39,7 @@
     "allow-git-head-file",
     "allow-git-commit",
     "allow-git-discard",
+    "allow-git-blame",
     "allow-browser-create",
     "allow-browser-destroy",
     "allow-browser-navigate",

@@ -45,6 +45,7 @@ import {
 } from "@codemirror/view";
 import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 
+import { gitBlameExtension } from "./blame";
 import { keywordCompletions } from "./completion";
 import type { EditorDocument } from "./documents";
 import { gitGutter } from "./gitGutter";
@@ -72,6 +73,8 @@ function baseExtensions(): Extension[] {
   return [
     // Git change bars, in their own gutter to the left of the line numbers.
     gitGutter(),
+    // Current-line git blame annotation (GitLens-style), at the line's end.
+    gitBlameExtension(),
     lineNumbers(),
     highlightActiveLineGutter(),
     highlightSpecialChars(),
