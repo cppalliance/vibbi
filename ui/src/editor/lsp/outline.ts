@@ -192,6 +192,21 @@ export function symbolKindIcon(kind: number): string {
   return SYMBOL_KIND_ICONS[kind] ?? "symbol-field";
 }
 
+// Flattens the symbol tree into a depth-tagged list in document order, for a
+// "Go to Symbol in File" quick pick (which is a flat, filterable list). Depth
+// lets the caller indent nested symbols.
+export function flattenSymbols(
+  symbols: readonly OutlineSymbol[],
+  depth = 0,
+): { readonly symbol: OutlineSymbol; readonly depth: number }[] {
+  const flat: { symbol: OutlineSymbol; depth: number }[] = [];
+  for (const symbol of symbols) {
+    flat.push({ symbol, depth });
+    flat.push(...flattenSymbols(symbol.children, depth + 1));
+  }
+  return flat;
+}
+
 // Whether a 0-based (`line`, `character`) falls within `range` (inclusive).
 function positionInRange(line: number, character: number, range: SymbolRange): boolean {
   const afterStart =

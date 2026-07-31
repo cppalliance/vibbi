@@ -21,6 +21,7 @@ import {
 import { triggerInlineCompletion } from "../editor/inlineAi";
 import { openBrowserPanel } from "../services/browser";
 import { focusPart } from "../services/focusParts";
+import { goToLine, goToSymbolInFile } from "../services/navigation";
 import { newChatPanel } from "../services/chat";
 import { notifyInfo } from "../services/notifications";
 import { resetLayout } from "../services/dock";
@@ -379,6 +380,20 @@ export function registerBuiltinCommands(): void {
       category: "Workbench",
       keybinding: "Ctrl+P",
       run: () => openQuickOpen(),
+    },
+    {
+      id: "editor.gotoLine",
+      title: "Go to Line/Column...",
+      category: "Go",
+      keybinding: "Ctrl+G",
+      run: () => void goToLine(),
+    },
+    {
+      id: "editor.gotoSymbol",
+      title: "Go to Symbol in Editor...",
+      category: "Go",
+      keybinding: "Ctrl+Shift+O",
+      run: () => void goToSymbolInFile(),
     },
     {
       id: "help.about",

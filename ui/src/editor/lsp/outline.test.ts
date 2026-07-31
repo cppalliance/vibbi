@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  flattenSymbols,
   normalizeDocumentSymbols,
   symbolKindIcon,
   symbolPathAtPosition,
@@ -127,6 +128,35 @@ describe("symbolPathAtPosition", () => {
 
   it("returns an empty path when the position is inside no symbol", () => {
     expect(symbolPathAtPosition(tree, 50, 0)).toEqual([]);
+  });
+});
+
+describe("flattenSymbols", () => {
+  const flatTree = normalizeDocumentSymbols([
+    {
+      name: "Foo",
+      kind: 5,
+      range: { start: { line: 0, character: 0 }, end: { line: 20, character: 1 } },
+      selectionRange: { start: { line: 0, character: 6 }, end: { line: 0, character: 9 } },
+      children: [
+        {
+          name: "bar",
+          kind: 6,
+          range: { start: { line: 5, character: 2 }, end: { line: 9, character: 3 } },
+          selectionRange: { start: { line: 5, character: 7 }, end: { line: 5, character: 10 } },
+        },
+      ],
+    },
+  ]);
+
+  it("flattens the tree in document order with depth tags", () => {
+    expect(
+      flattenSymbols(flatTree).map((entry) => `${entry.depth}:${entry.symbol.name}`),
+    ).toEqual(["0:Foo", "1:bar"]);
+  });
+
+  it("is empty for no symbols", () => {
+    expect(flattenSymbols([])).toEqual([]);
   });
 });
 

@@ -61,6 +61,18 @@ export const MENUS: readonly Menu[] = [
     ],
   },
   {
+    label: "Go",
+    mnemonic: "G",
+    items: [
+      { commandId: "workbench.quickOpen" },
+      { commandId: "editor.gotoSymbol" },
+      { commandId: "editor.gotoLine" },
+      { separator: true },
+      { commandId: "editor.action.goToDefinition" },
+      { commandId: "editor.action.findReferences" },
+    ],
+  },
+  {
     label: "View",
     mnemonic: "V",
     items: [
