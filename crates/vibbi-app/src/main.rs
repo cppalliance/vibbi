@@ -9,6 +9,7 @@
 // On Windows, prevent a console window from opening alongside the app in release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod browser;
 mod chat;
 mod lsp;
@@ -812,6 +813,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             chat::chat_cancel,
             chat::chat_get_config,
             chat::chat_set_model,
+            ai::ai_complete,
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,
@@ -938,7 +940,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 53] = [
+    const ALL_COMMANDS: [&str; 54] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -989,6 +991,7 @@ mod tests {
         "chat_cancel",
         "chat_get_config",
         "chat_set_model",
+        "ai_complete",
         "lsp_start",
         "lsp_send",
         "lsp_stop",

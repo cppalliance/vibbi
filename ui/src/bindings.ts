@@ -563,6 +563,19 @@ export const commands = {
 	 */
 	chatSetModel: (model: string) => __TAURI_INVOKE<null>("chat_set_model", { model }),
 	/**
+	 *  Requests an inline completion for the cursor between `prefix` and `suffix`.
+	 * 
+	 *  Returns the suggested insertion text (possibly empty). The API key is read
+	 *  from `ANTHROPIC_API_KEY`; a missing or blank key is an error mapped to a
+	 *  string. The response is capped to a short length and any stray Markdown
+	 *  fence is stripped.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the API key is unset/blank, the request fails, or the
+	 *  stream reports an error.
+	 */
+	aiComplete: (prefix: string, suffix: string, language: string) => __TAURI_INVOKE<string>("ai_complete", { prefix, suffix, language }),
+	/**
 	 *  Starts a language server for `language` rooted at `root`, returning its id.
 	 * 
 	 *  `root` is the working directory the server runs in (the workspace folder), so

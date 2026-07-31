@@ -68,6 +68,7 @@
     "allow-chat-cancel",
     "allow-chat-get-config",
     "allow-chat-set-model",
+    "allow-ai-complete",
     "allow-lsp-start",
     "allow-lsp-send",
     "allow-lsp-stop"

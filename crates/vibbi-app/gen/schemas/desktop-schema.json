@@ -351,6 +351,12 @@
           "markdownDescription": "Enables the add_folder command without any pre-configured scope."
         },
         {
+          "description": "Enables the ai_complete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-complete",
+          "markdownDescription": "Enables the ai_complete command without any pre-configured scope."
+        },
+        {
           "description": "Enables the app_version command without any pre-configured scope.",
           "type": "string",
           "const": "allow-app-version",
@@ -667,6 +673,12 @@
           "type": "string",
           "const": "deny-add-folder",
           "markdownDescription": "Denies the add_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_complete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-complete",
+          "markdownDescription": "Denies the ai_complete command without any pre-configured scope."
         },
         {
           "description": "Denies the app_version command without any pre-configured scope.",

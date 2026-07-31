@@ -56,6 +56,7 @@ fn main() {
             "chat_cancel",
             "chat_get_config",
             "chat_set_model",
+            "ai_complete",
             "lsp_start",
             "lsp_send",
             "lsp_stop",
