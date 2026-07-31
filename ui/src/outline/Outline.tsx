@@ -49,7 +49,7 @@ export default function Outline(): JSX.Element {
     const doc = activeEditorDoc();
     if (doc) {
       // Outline positions are 0-based; the reveal API is 1-based.
-      revealEditorPosition(doc.id, symbol.line + 1, symbol.character + 1);
+      revealEditorPosition(doc.id, symbol.selectionLine + 1, symbol.selectionCharacter + 1);
     }
   };
 

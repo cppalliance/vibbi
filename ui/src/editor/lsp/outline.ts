@@ -6,14 +6,26 @@
 // process boundary and is not trusted to match a type. Pure (no DOM, no IPC), so
 // the parsing and the kind map are unit testable.
 
-// One node in the outline tree: a symbol with its jump target (0-based line and
-// character) and any nested symbols.
+// A symbol's full 0-based source range, used to decide which symbol the cursor
+// is inside (for breadcrumbs).
+export interface SymbolRange {
+  readonly startLine: number;
+  readonly startCharacter: number;
+  readonly endLine: number;
+  readonly endCharacter: number;
+}
+
+// One node in the outline tree: a symbol with its jump target (the name's 0-based
+// position), its full source range, and any nested symbols.
 export interface OutlineSymbol {
   readonly name: string;
   readonly detail: string;
   readonly kind: number;
-  readonly line: number;
-  readonly character: number;
+  // The name position, where a jump/reveal lands.
+  readonly selectionLine: number;
+  readonly selectionCharacter: number;
+  // The full span of the symbol, for cursor-containment tests.
+  readonly range: SymbolRange;
   readonly children: readonly OutlineSymbol[];
 }
 
@@ -31,33 +43,58 @@ function readPosition(value: unknown): { line: number; character: number } | nul
   return { line, character };
 }
 
-// Reads a range's start position from an unknown value, or null.
-function readRangeStart(value: unknown): { line: number; character: number } | null {
+// Reads a full `{ start, end }` range from an unknown value, or null.
+function readRange(value: unknown): SymbolRange | null {
   if (typeof value !== "object" || value === null) {
     return null;
   }
-  return readPosition((value as Record<string, unknown>)["start"]);
+  const record = value as Record<string, unknown>;
+  const start = readPosition(record["start"]);
+  const end = readPosition(record["end"]);
+  if (!start || !end) {
+    return null;
+  }
+  return {
+    startLine: start.line,
+    startCharacter: start.character,
+    endLine: end.line,
+    endCharacter: end.character,
+  };
 }
 
-// The best jump target for a symbol: a `DocumentSymbol` prefers its
-// `selectionRange` (the name), then `range`; a `SymbolInformation` uses its
-// `location.range`. Returns null when none is present.
-function readSymbolPosition(
-  record: Record<string, unknown>,
-): { line: number; character: number } | null {
-  const fromSelection = readRangeStart(record["selectionRange"]);
-  if (fromSelection) {
-    return fromSelection;
-  }
-  const fromRange = readRangeStart(record["range"]);
+// The full source range of a symbol: a `DocumentSymbol` uses its `range` (the
+// whole span, not `selectionRange`, which is only the name); a
+// `SymbolInformation` uses its `location.range`. Returns null when none is
+// present (the symbol is then skipped, since containment needs a range).
+function readSymbolRange(record: Record<string, unknown>): SymbolRange | null {
+  const fromRange = readRange(record["range"]);
   if (fromRange) {
     return fromRange;
   }
   const location = record["location"];
   if (typeof location === "object" && location !== null) {
-    return readRangeStart((location as Record<string, unknown>)["range"]);
+    const fromLocation = readRange((location as Record<string, unknown>)["range"]);
+    if (fromLocation) {
+      return fromLocation;
+    }
   }
-  return null;
+  return readRange(record["selectionRange"]);
+}
+
+// The jump target (name position) for a symbol: a `DocumentSymbol`'s
+// `selectionRange.start`, falling back to the full range's start.
+function readSelectionStart(
+  record: Record<string, unknown>,
+  range: SymbolRange,
+): { line: number; character: number } {
+  const selection = record["selectionRange"];
+  if (typeof selection === "object" && selection !== null) {
+    const start = readPosition((selection as Record<string, unknown>)["start"]);
+    if (start) {
+      return start;
+    }
+  }
+  return { line: range.startLine, character: range.startCharacter };
 }
 
 // The deepest symbol nesting kept. Real symbol trees are shallow; this only
@@ -77,18 +114,20 @@ function normalizeSymbol(item: unknown, depth: number): OutlineSymbol | null {
   if (typeof name !== "string") {
     return null;
   }
-  const position = readSymbolPosition(record);
-  if (!position) {
+  const range = readSymbolRange(record);
+  if (!range) {
     return null;
   }
+  const selection = readSelectionStart(record, range);
   const kind = typeof record["kind"] === "number" ? record["kind"] : 0;
   const detail = typeof record["detail"] === "string" ? record["detail"] : "";
   return {
     name,
     detail,
     kind,
-    line: position.line,
-    character: position.character,
+    selectionLine: selection.line,
+    selectionCharacter: selection.character,
+    range,
     children:
       depth < MAX_SYMBOL_DEPTH ? normalizeAtDepth(record["children"], depth + 1) : [],
   };
@@ -151,4 +190,31 @@ const SYMBOL_KIND_ICONS: Readonly<Record<number, string>> = {
 // The Codicon class (without the `codicon-` prefix) for an LSP symbol kind.
 export function symbolKindIcon(kind: number): string {
   return SYMBOL_KIND_ICONS[kind] ?? "symbol-field";
+}
+
+// Whether a 0-based (`line`, `character`) falls within `range` (inclusive).
+function positionInRange(line: number, character: number, range: SymbolRange): boolean {
+  const afterStart =
+    line > range.startLine ||
+    (line === range.startLine && character >= range.startCharacter);
+  const beforeEnd =
+    line < range.endLine || (line === range.endLine && character <= range.endCharacter);
+  return afterStart && beforeEnd;
+}
+
+// The chain of symbols from outermost to innermost whose ranges contain the
+// 0-based (`line`, `character`) - the breadcrumb path at the cursor. Returns an
+// empty array when the position is inside no symbol. At each level the first
+// containing sibling wins (symbol ranges do not overlap within a parent).
+export function symbolPathAtPosition(
+  symbols: readonly OutlineSymbol[],
+  line: number,
+  character: number,
+): OutlineSymbol[] {
+  for (const symbol of symbols) {
+    if (positionInRange(line, character, symbol.range)) {
+      return [symbol, ...symbolPathAtPosition(symbol.children, line, character)];
+    }
+  }
+  return [];
 }
