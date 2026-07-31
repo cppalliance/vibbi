@@ -222,6 +222,19 @@ export const commands = {
 	 */
 	gitCommit: (message: string) => __TAURI_INVOKE<null>("git_commit", { message }),
 	/**
+	 *  Discards the working-tree changes to the file at `path`: an untracked file
+	 *  is moved to the OS trash; a tracked file is reverted to its HEAD contents.
+	 * 
+	 *  `path` is validated against the permitted roots before the repository is
+	 *  touched. This is destructive (a tracked file's uncommitted edits are lost),
+	 *  so the frontend confirms first.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, the path escapes the roots,
+	 *  or the discard fails.
+	 */
+	gitDiscard: (path: string) => __TAURI_INVOKE<null>("git_discard", { path }),
+	/**
 	 *  Creates the native browser webview for `panel_id` over `rect`, loading the
 	 *  resolved `url`, and registers its session.
 	 * 

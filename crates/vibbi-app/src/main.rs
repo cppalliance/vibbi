@@ -455,6 +455,30 @@ fn git_commit(state: State<'_, AppState>, message: String) -> Result<(), String>
     }
 }
 
+/// Discards the working-tree changes to the file at `path`: an untracked file
+/// is moved to the OS trash; a tracked file is reverted to its HEAD contents.
+///
+/// `path` is validated against the permitted roots before the repository is
+/// touched. This is destructive (a tracked file's uncommitted edits are lost),
+/// so the frontend confirms first.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, the path escapes the roots,
+/// or the discard fails.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path argument to an owned String"
+)]
+fn git_discard(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let resolved = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.resolve(Path::new(&path)).map_err(|e| e.to_string())?
+    };
+    vibbi_fs::git::discard(&resolved).map_err(|e| e.to_string())
+}
+
 /// Returns the committed (HEAD) contents of the file at `path` for the Source
 /// Control diff view, or `None` when it is untracked or not in a repository.
 ///
@@ -591,6 +615,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             git_status,
             git_head_file,
             git_commit,
+            git_discard,
             browser::browser_create,
             browser::browser_destroy,
             browser::browser_navigate,
@@ -731,7 +756,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 44] = [
+    const ALL_COMMANDS: [&str; 45] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -752,6 +777,7 @@ mod tests {
         "git_status",
         "git_head_file",
         "git_commit",
+        "git_discard",
         "browser_create",
         "browser_destroy",
         "browser_navigate",

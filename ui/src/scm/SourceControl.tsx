@@ -11,12 +11,19 @@
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 
+import { openContextMenu, type ContextMenuItem } from "../services/contextMenu";
 import { openDiffPanel } from "../services/diff";
 import { openFile } from "../services/editor";
 import { onFsChange, roots } from "../services/fs";
-import { gitCommit, gitStatus, type GitStatusEntry } from "../services/git";
+import {
+  gitCommit,
+  gitDiscard,
+  gitStatus,
+  type GitStatusEntry,
+} from "../services/git";
 import { notifyError, notifyInfo } from "../services/notifications";
 import { basename } from "../services/path";
+import { showConfirm } from "../services/quickOpen";
 import { displayPath } from "../services/quickOpenFiles";
 import { statusBadge } from "./status";
 
@@ -26,6 +33,34 @@ const [changes, setChanges] = createSignal<readonly GitStatusEntry[]>([]);
 // Reloads the changed-files list from the backend.
 async function refresh(): Promise<void> {
   setChanges(await gitStatus());
+}
+
+// Confirms, then discards `entry`'s changes: an untracked file is trashed, a
+// tracked file reverts to HEAD. Refreshes the list on success; a failure is
+// surfaced as its backend message.
+async function discardEntry(entry: GitStatusEntry): Promise<void> {
+  const name = basename(entry.path);
+  const untracked = entry.status === "untracked";
+  const confirmed = await showConfirm({
+    message: untracked
+      ? `Delete '${name}'?`
+      : `Discard changes to '${name}'?`,
+    detail: untracked
+      ? "The file will be moved to the OS trash."
+      : "Your uncommitted changes to this file will be lost.",
+    confirmLabel: untracked ? "Delete" : "Discard Changes",
+    danger: true,
+  });
+  if (!confirmed) {
+    return;
+  }
+  try {
+    await gitDiscard(entry.path);
+    notifyInfo(untracked ? "Deleted" : "Discarded changes");
+    await refresh();
+  } catch (err) {
+    notifyError(typeof err === "string" ? err : "Discard failed");
+  }
 }
 
 // The workspace-relative directory of a changed file (dimmed beside the name):
@@ -53,12 +88,35 @@ function ChangeRow(props: { entry: GitStatusEntry }): JSX.Element {
     }
     openDiffPanel(path);
   };
+  // Right-click: open plus a discard/delete action (a deleted file, with no
+  // working copy, offers nothing here).
+  const onContextMenu = (event: MouseEvent): void => {
+    const status = props.entry.status;
+    if (status === "deleted") {
+      return;
+    }
+    const items: ContextMenuItem[] = [
+      {
+        id: "scm.open",
+        label: status === "untracked" ? "Open File" : "Open Changes",
+        run: open,
+      },
+      { id: "scm.sep", separator: true },
+      {
+        id: "scm.discard",
+        label: status === "untracked" ? "Delete (Move to Trash)" : "Discard Changes",
+        run: () => void discardEntry(props.entry),
+      },
+    ];
+    openContextMenu(event, items);
+  };
   return (
     <button
       type="button"
       class="vibbi-scm-row"
       title={props.entry.path}
       onClick={open}
+      onContextMenu={onContextMenu}
     >
       <span class="vibbi-scm-name">{basename(props.entry.path)}</span>
       <span class="vibbi-scm-dir">{relativeDir(props.entry.path)}</span>

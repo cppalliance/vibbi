@@ -103,6 +103,11 @@ pub enum GitError {
     /// drop that state, so it is refused (finish it from the command line).
     #[error("repository has an operation in progress; commit from the command line")]
     RepositoryBusy,
+
+    /// Moving a discarded untracked file to the OS trash failed. Carries the
+    /// trash backend's message; the foreign error type is not exposed.
+    #[error("could not move to trash: {0}")]
+    Trash(String),
 }
 
 impl From<git2::Error> for GitError {
@@ -229,6 +234,57 @@ pub fn commit(root: &Path, message: &str) -> Result<(), GitError> {
     }
     let parents: Vec<&git2::Commit> = parent.iter().collect();
     repo.commit(Some("HEAD"), &signature, &signature, message, &tree, &parents)?;
+    Ok(())
+}
+
+/// Discards the working-tree changes to the file at `path`: an untracked file
+/// is moved to the OS trash (recoverable), and a tracked file is reverted to its
+/// HEAD contents (its uncommitted edits are dropped - the caller confirms first).
+///
+/// The file must exist on disk (its path is canonicalized). Restoring a
+/// tracked-but-deleted file is not supported here.
+///
+/// # Errors
+/// Returns [`GitError::NotARepository`] when `path` is not in a work tree,
+/// [`GitError::Trash`] if trashing an untracked file fails, or [`GitError::Git`]
+/// if the path cannot be located in the work tree or the revert fails.
+pub fn discard(path: &Path) -> Result<(), GitError> {
+    let repo = Repository::discover(path).map_err(|_| GitError::NotARepository)?;
+    let workdir = repo.workdir().ok_or(GitError::NotARepository)?;
+    let workdir_canon = workdir.canonicalize().map_err(|e| GitError::Git(e.to_string()))?;
+    let path_canon = path.canonicalize().map_err(|e| GitError::Git(e.to_string()))?;
+    let rel = path_canon
+        .strip_prefix(&workdir_canon)
+        .map_err(|_| GitError::Git("path is outside the repository".to_owned()))?;
+    let rel_str = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
+    // Defense in depth: an empty pathspec matches the WHOLE tree, so a force
+    // checkout-head would wipe every uncommitted change. Discard operates on a
+    // single file, so refuse an empty (work-tree-root) path outright.
+    if rel_str.is_empty() {
+        return Err(GitError::Git(
+            "refusing to discard the entire work tree".to_owned(),
+        ));
+    }
+
+    let status = repo
+        .status_file(Path::new(&rel_str))
+        .unwrap_or_else(|_| Status::empty());
+    if status.is_wt_new() {
+        // Untracked: trash it (recoverable) rather than reverting to a HEAD that
+        // has no version of it.
+        trash::delete(&path_canon).map_err(|err| GitError::Trash(err.to_string()))?;
+    } else {
+        // Tracked: force the work tree (and index) for this one path back to
+        // HEAD, dropping the uncommitted edits.
+        let mut checkout = git2::build::CheckoutBuilder::new();
+        checkout.force();
+        checkout.path(rel_str.as_str());
+        repo.checkout_head(Some(&mut checkout))?;
+    }
     Ok(())
 }
 
@@ -618,6 +674,62 @@ mod tests {
         assert_eq!(changes.len(), 1);
         assert!(changes[0].path.replace('\\', "/").ends_with("sub_b/y.txt"));
         assert_eq!(changes[0].status, GitFileStatus::Modified);
+    }
+
+    #[test]
+    fn discard_reverts_a_modified_file_and_trashes_an_untracked_one() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        init_repo_with_file(dir.path(), "a.txt", "committed\n");
+
+        // A modified tracked file reverts to its HEAD contents.
+        let tracked = dir.path().join("a.txt");
+        std::fs::write(&tracked, "local edits\n").expect("modify");
+        discard(&tracked).expect("discard tracked");
+        assert_eq!(std::fs::read_to_string(&tracked).expect("read"), "committed\n");
+
+        // An untracked file is removed (trashed) from the work tree.
+        let untracked = dir.path().join("new.txt");
+        std::fs::write(&untracked, "scratch\n").expect("write untracked");
+        discard(&untracked).expect("discard untracked");
+        assert!(!untracked.exists());
+
+        // The repository is clean afterwards.
+        assert!(status(&[dir.path().to_path_buf()])
+            .expect("status")
+            .is_empty());
+    }
+
+    #[test]
+    fn discard_leaves_other_modified_files_untouched() {
+        // A repo with two committed files, both then modified.
+        let dir = tempfile::tempdir().expect("temp dir");
+        let repo = Repository::init(dir.path()).expect("init");
+        for name in ["a.txt", "b.txt"] {
+            std::fs::write(dir.path().join(name), "orig\n").expect("write");
+        }
+        let mut index = repo.index().expect("index");
+        index
+            .add_all(["*"].iter(), git2::IndexAddOption::DEFAULT, None)
+            .expect("add");
+        index.write().expect("write index");
+        let tree_id = index.write_tree().expect("tree");
+        let tree = repo.find_tree(tree_id).expect("find tree");
+        let sig = git2::Signature::now("Test", "test@example.com").expect("sig");
+        repo.commit(Some("HEAD"), &sig, &sig, "init", &tree, &[])
+            .expect("commit");
+        std::fs::write(dir.path().join("a.txt"), "edited a\n").expect("mod a");
+        std::fs::write(dir.path().join("b.txt"), "edited b\n").expect("mod b");
+
+        // Discarding a.txt reverts ONLY it; b.txt keeps its uncommitted edits.
+        discard(&dir.path().join("a.txt")).expect("discard a");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("a.txt")).expect("read a"),
+            "orig\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("b.txt")).expect("read b"),
+            "edited b\n"
+        );
     }
 
     #[test]

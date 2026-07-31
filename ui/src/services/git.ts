@@ -46,6 +46,13 @@ export async function gitCommit(message: string): Promise<void> {
   await commands.gitCommit(message);
 }
 
+// Discards the working-tree changes to `path` (revert tracked, trash untracked).
+// Destructive; the caller confirms first. Rejects with the backend message,
+// which the caller surfaces - errors are NOT swallowed.
+export async function gitDiscard(path: string): Promise<void> {
+  await commands.gitDiscard(path);
+}
+
 // Lists the workspace's changed files for the Source Control view. Returns an
 // empty list outside Tauri, outside a repository, or on any failure, so the
 // view degrades to "no changes" rather than an error.
