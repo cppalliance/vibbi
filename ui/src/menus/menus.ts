@@ -53,6 +53,8 @@ export const MENUS: readonly Menu[] = [
     label: "Edit",
     mnemonic: "E",
     items: [
+      { commandId: "editor.find" },
+      { commandId: "editor.replace" },
       { commandId: "edit.findInFiles" },
       { separator: true },
       { commandId: "editor.toggleLineComment" },

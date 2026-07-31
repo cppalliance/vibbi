@@ -15,6 +15,7 @@ import {
   toggleBlockComment,
   toggleComment,
 } from "@codemirror/commands";
+import { openSearchPanel } from "@codemirror/search";
 import type { EditorView } from "@codemirror/view";
 
 import { activeEditorView } from "../services/editor";
@@ -38,3 +39,10 @@ export const editorCopyLineDown = (): boolean => run(copyLineDown);
 export const editorDeleteLine = (): boolean => run(deleteLine);
 export const editorIndentMore = (): boolean => run(indentMore);
 export const editorIndentLess = (): boolean => run(indentLess);
+
+// Find and Replace both open CodeMirror's search panel, which always shows the
+// replace row, so they share one command. Find keeps the editor's own Ctrl+F
+// (display-only, unregistered) while Replace binds Ctrl+H (no editor keymap
+// uses it, so there is no double-fire).
+export const openEditorFind = (): boolean => run(openSearchPanel);
+export const openEditorReplace = (): boolean => run(openSearchPanel);

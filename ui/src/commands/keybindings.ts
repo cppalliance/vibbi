@@ -22,6 +22,7 @@ export const KEYBINDINGS: readonly Keybinding[] = [
   { chord: "Ctrl+P", command: "workbench.quickOpen" },
   { chord: "Ctrl+G", command: "editor.gotoLine" },
   { chord: "Ctrl+Shift+O", command: "editor.gotoSymbol" },
+  { chord: "Ctrl+H", command: "editor.replace" },
   { chord: "Ctrl+Shift+F", command: "edit.findInFiles" },
   { chord: "Ctrl+B", command: "view.toggleSideBar" },
   { chord: "Ctrl+J", command: "view.togglePanel" },

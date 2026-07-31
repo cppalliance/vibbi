@@ -26,6 +26,8 @@ import {
   editorIndentMore,
   editorMoveLineDown,
   editorMoveLineUp,
+  openEditorFind,
+  openEditorReplace,
   toggleBlockCommentAction,
   toggleLineComment,
 } from "../editor/editorActions";
@@ -192,6 +194,30 @@ export function registerBuiltinCommands(): void {
       category: "Preferences",
       keybinding: "Ctrl+,",
       run: () => openSettingsPanel(),
+    },
+    {
+      id: "editor.find",
+      title: "Find",
+      category: "Edit",
+      // Ctrl+F is handled inside the editor by CodeMirror's own search keymap;
+      // this is display-only so the palette/menu can also open the panel.
+      keybinding: "Ctrl+F",
+      run: () => {
+        if (!openEditorFind()) {
+          notifyInfo("No editor to search");
+        }
+      },
+    },
+    {
+      id: "editor.replace",
+      title: "Replace",
+      category: "Edit",
+      keybinding: "Ctrl+H",
+      run: () => {
+        if (!openEditorReplace()) {
+          notifyInfo("No editor to search");
+        }
+      },
     },
     {
       id: "edit.findInFiles",
