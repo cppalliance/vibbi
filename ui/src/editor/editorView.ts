@@ -50,6 +50,7 @@ import { keywordCompletions } from "./completion";
 import type { EditorDocument } from "./documents";
 import { fontSizeField, wordWrapField } from "./editorSettings";
 import { gitGutter } from "./gitGutter";
+import { languageLabel } from "./language";
 import { languageExtension } from "./languageSupport";
 import { minimap } from "./minimap";
 import { selectAllOccurrencesKeymap } from "./multiSelect";
@@ -144,6 +145,14 @@ export function createEditorView(
   options: CreateEditorViewOptions = {},
 ): EditorView {
   const extensions: Extension[] = [...baseExtensions(), darkTheme];
+
+  // Name the editable region for screen readers, so focusing an editor announces
+  // which file and language it edits rather than a bare "edit text".
+  extensions.push(
+    EditorView.contentAttributes.of({
+      "aria-label": `${doc.title}, ${languageLabel(doc.languageId)} editor`,
+    }),
+  );
 
   const language = languageExtension(doc.languageId);
   if (language) {
