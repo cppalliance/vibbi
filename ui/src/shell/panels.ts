@@ -12,6 +12,7 @@ import type { EditorView } from "@codemirror/view";
 import { createEditorView } from "../editor/editorView";
 import { refreshGitGutter } from "../editor/gitGutter";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
+import { MarkdownPreview } from "../editor/markdownPreview";
 import SideBar from "./SideBar";
 import { SolidPanel } from "./SolidPanel";
 import {
@@ -59,6 +60,10 @@ class EditorPanel implements IContentRenderer {
   // debounce timer for recomputing the git gutter as the buffer is edited.
   private path: string | undefined;
   private gitTimer: number | undefined;
+  // The rendered-Markdown preview overlay and its toggle button, present only
+  // for a markdown document (null otherwise).
+  private preview: MarkdownPreview | null = null;
+  private previewToggle: HTMLButtonElement | null = null;
 
   constructor() {
     this.root = document.createElement("div");
@@ -88,6 +93,43 @@ class EditorPanel implements IContentRenderer {
     registerEditorView(doc.id, this.view);
     // Seed the git gutter from the file's current state.
     this.refreshGit();
+    // A markdown document gets a preview toggle "on the file" (top-right), like
+    // Cursor / VS Code, flipping this tab between source and rendered preview.
+    if (doc.languageId === "markdown") {
+      this.preview = new MarkdownPreview(this.root, this.view);
+      this.previewToggle = this.createPreviewToggle();
+      this.root.append(this.previewToggle);
+    }
+  }
+
+  // Builds the floating source/preview toggle shown on a markdown editor.
+  private createPreviewToggle(): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "vibbi-editor-preview-toggle";
+    button.title = "Toggle Preview";
+    button.setAttribute("aria-label", "Toggle Markdown Preview");
+    const glyph = document.createElement("i");
+    glyph.className = "codicon codicon-open-preview";
+    glyph.setAttribute("aria-hidden", "true");
+    button.append(glyph);
+    button.addEventListener("click", () => this.togglePreview());
+    return button;
+  }
+
+  // Flips between source and rendered preview, re-rendering from the current
+  // buffer each time the preview is shown.
+  private togglePreview(): void {
+    if (!this.preview || !this.previewToggle) {
+      return;
+    }
+    if (this.preview.showing) {
+      this.preview.hide();
+      this.previewToggle.classList.remove("active");
+    } else {
+      void this.preview.show();
+      this.previewToggle.classList.add("active");
+    }
   }
 
   // Debounces a git-gutter recompute so a burst of keystrokes triggers one diff.
@@ -106,6 +148,9 @@ class EditorPanel implements IContentRenderer {
 
   dispose(): void {
     window.clearTimeout(this.gitTimer);
+    this.preview?.dispose();
+    this.preview = null;
+    this.previewToggle = null;
     if (this.docId && this.view) {
       unregisterEditorView(this.docId, this.view);
     }
