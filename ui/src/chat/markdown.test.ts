@@ -10,6 +10,7 @@ import { anyspherePalette } from "./anysphereTheme";
 import {
   initHighlighter,
   renderMarkdown,
+  renderMarkdownDocument,
   renderMarkdownHighlighted,
   sanitizeDocumentHtml,
   sanitizeHtml,
@@ -192,6 +193,21 @@ describe("renderMarkdownHighlighted awaits the highlighter before rendering", ()
     // Because it awaits init, the keyword token is coloured rather than plain.
     expect(html.toLowerCase()).toContain(`color:${anyspherePalette.keyword.toLowerCase()}`);
     expect(html).toContain("vibbi-chat-code");
+  });
+});
+
+describe("renderMarkdownDocument (the trusted preview path)", () => {
+  it("renders frontmatter as a table, hides comments, keeps XML tags visible", async () => {
+    const html = await renderMarkdownDocument(
+      "---\ntitle: Hi\n---\n<!-- secret -->\n<overview>\n\n# Body",
+    );
+    expect(html).toContain("vibbi-frontmatter");
+    expect(html).toContain("title");
+    expect(html).toContain("Hi");
+    // The HTML comment is hidden; the custom tag stays as escaped literal text.
+    expect(html).not.toContain("secret");
+    expect(html).toContain("&lt;overview&gt;");
+    expect(html).toContain("Body");
   });
 });
 

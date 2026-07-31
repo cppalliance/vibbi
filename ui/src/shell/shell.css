@@ -971,6 +971,20 @@ body,
   display: none;
 }
 
+/* YAML frontmatter shown as a GitHub-style metadata table: the key column is
+   left-aligned, muted, and does not wrap. */
+.vibbi-markdown-preview .vibbi-frontmatter {
+  margin: 0 0 1em;
+}
+
+.vibbi-markdown-preview .vibbi-frontmatter th {
+  text-align: left;
+  white-space: nowrap;
+  color: var(--vibbi-fg-dim);
+  font-weight: 600;
+  vertical-align: top;
+}
+
 /* Diff panel: the side-by-side MergeView fills its Dockview panel */
 .vibbi-diff-panel {
   height: 100%;

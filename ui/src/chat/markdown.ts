@@ -31,6 +31,7 @@ import DOMPurify, { type Config } from "dompurify";
 import MarkdownIt from "markdown-it";
 
 import { ANYSPHERE_THEME_NAME, anyspherePalette, anysphereShikiTheme } from "./anysphereTheme";
+import { type FrontmatterField, parseFrontmatter } from "./frontmatter";
 import { stripHtmlComments } from "./markdownComments";
 
 // Fenced-code info string (first word, lower-cased) to the canonical Shiki
@@ -352,9 +353,30 @@ export async function renderMarkdownDocument(source: string): Promise<string> {
   } catch {
     // Highlighter unavailable: render plain, escaped code blocks.
   }
+  // Render YAML frontmatter as a metadata table (GitHub-style) rather than
+  // letting a `key: value` line before `---` become a giant setext heading.
+  const { fields, body } = parseFrontmatter(source ?? "");
   // Hide HTML comments (kept inside code fences) the way a Markdown renderer
   // does; custom XML-like tags stay visible because raw HTML is off (escaped).
-  return sanitizeDocumentHtml(md.render(stripHtmlComments(source ?? "")));
+  const bodyHtml = md.render(stripHtmlComments(body));
+  return sanitizeDocumentHtml(frontmatterTable(fields) + bodyHtml);
+}
+
+// Builds a GitHub-style metadata table from frontmatter fields, or an empty
+// string when there are none. Keys and values are HTML-escaped before assembly
+// (and the whole document is sanitized afterwards), so a value can never inject
+// markup or break the table structure.
+function frontmatterTable(fields: readonly FrontmatterField[]): string {
+  if (fields.length === 0) {
+    return "";
+  }
+  const rows = fields
+    .map(
+      (field) =>
+        `<tr><th>${escapeHtml(field.key)}</th><td>${escapeHtml(field.value)}</td></tr>`,
+    )
+    .join("");
+  return `<table class="vibbi-frontmatter"><tbody>${rows}</tbody></table>`;
 }
 
 // Highlights a SINGLE fenced block for the streaming path's fence-close upgrade,
