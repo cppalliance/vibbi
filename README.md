@@ -21,13 +21,14 @@ It carries no autonomous agent. It supplies the surfaces an agent would later dr
 ## Highlights
 
 - 🧩 **Dockable workbench** - one `dockview` grid where every region (side bar, editor groups, bottom panel, chat) resizes and relocates; only the activity bar is fixed chrome. Layout persists and restores across restarts.
-- 📝 **CodeMirror 6 editor** - syntax highlighting across TypeScript, JavaScript, JSON, Rust, HTML, CSS, Markdown, Python, and a real plaintext fallback, with multi-tab groups, in-file search, a minimap, rainbow brackets, rulers, and snippet completion.
+- 📝 **CodeMirror 6 editor** - syntax highlighting across TypeScript, JavaScript, JSON, Rust, HTML, CSS, Markdown, Python, and a real plaintext fallback, with multi-tab groups, splits, in-file find/replace, a minimap, rainbow brackets, rulers, code folding, sticky scroll, and the usual line/comment/indent commands.
+- 🧠 **Language intelligence (LSP)** - a CodeMirror LSP client over a Rust stdio broker talks to `rust-analyzer` and `typescript-language-server` for completion, hover, diagnostics (Problems panel + status bar), document outline, breadcrumbs, rename, format, go-to-definition, and find-references.
 - 🗂️ **Multi-root workspace** - open many folders at once; every path is canonicalized and contained inside a permitted root before any read or write, so a path that escapes the roots is rejected, never touched.
 - 🔎 **ripgrep-grade search** - a gitignore-aware parallel walk with literal or regex queries, case sensitivity, include/exclude globs, binary skipping, and a bounded match cap.
 - 💻 **Real terminal** - a `portable-pty` shell (ConPTY on Windows) streaming output to the UI, with the ConPTY cursor-report handshake handled so output actually flows.
 - 🌐 **Drivable embedded browser** - a native WebView2 child webview (not an iframe) you can navigate, evaluate JS in, snapshot the DOM of, click, type into, and screenshot over the Chrome DevTools Protocol.
 - 💬 **Streaming AI chat** - a right-docked, multi-tab chat panel, one conversation per tab, streaming replies token by token from the Anthropic Messages API and rendering sanitized Markdown live.
-- 🔀 **Git aware** - editor gutter change bars and a source-control view backed by `libgit2`.
+- 🔀 **Git aware** - editor gutter change bars, current-line blame, and a source-control view backed by `libgit2` with per-file staging/unstaging, commit, discard (to trash), and diffs.
 - 🎨 **Cursor "Dark Anysphere" theme** - a frameless window with a custom titlebar, delivered on a design-token layer with a toggleable light theme, JetBrains Mono for code, and Shiki-highlighted chat code.
 - 🔐 **Isolated by construction** - untrusted browser webviews can invoke zero backend commands. See [Safety and security](#-safety-and-security).
 
@@ -74,14 +75,15 @@ flowchart LR
 
 ## The crates
 
-A six-member Cargo workspace under `crates/`, namespaced `vibbi-*` so it can later fold into a larger workspace as a move rather than a rewrite:
+A seven-member Cargo workspace under `crates/`, namespaced `vibbi-*` so it can later fold into a larger workspace as a move rather than a rewrite:
 
-- **`vibbi-app`** - the Tauri binary. Holds `tauri.conf.json`, `build.rs`, the capability manifest, and the thin command layer for the filesystem, browser, terminal, and chat.
+- **`vibbi-app`** - the Tauri binary. Holds `tauri.conf.json`, `build.rs`, the capability manifest, and the thin command layer for the filesystem, browser, terminal, chat, and LSP.
 - **`vibbi-core`** - shared types, settings, and the `#[non_exhaustive]` error enum.
-- **`vibbi-fs`** - the workspace boundary, read/write, the file watcher, the search engine, and layout/settings/chat-model persistence.
+- **`vibbi-fs`** - the workspace boundary, read/write, the file watcher, the search engine, git integration, and layout/settings/chat-model persistence.
 - **`vibbi-pty`** - the terminal host: sessions, shell resolution, and the ConPTY handshake.
 - **`vibbi-browser`** - GUI-free browser logic: CDP message building/parsing, address-bar resolution, and history.
 - **`vibbi-chat`** - a network-thin Anthropic streaming client: a `Provider` trait, the request builder, and the server-sent-event framer, all unit-testable in isolation.
+- **`vibbi-lsp`** - the language-server broker: JSON-RPC base framing and a per-server stdio process host that bridges language servers to the typed IPC surface.
 
 ## Tech stack
 
@@ -135,7 +137,8 @@ vibbi/
 │  ├─ vibbi-fs/               # workspace, search, watcher, persistence
 │  ├─ vibbi-pty/              # terminal host (ConPTY)
 │  ├─ vibbi-browser/          # CDP + address + history logic
-│  └─ vibbi-chat/             # Anthropic streaming client
+│  ├─ vibbi-chat/             # Anthropic streaming client
+│  └─ vibbi-lsp/              # language-server broker (JSON-RPC over stdio)
 └─ ui/                        # SolidJS frontend (Vite)
    └─ src/
       ├─ shell/               # Dockview workbench, titlebar, activity bar
@@ -159,7 +162,22 @@ On top of that: every `#[tauri::command]` returns `Result<T, String>` so no pani
 
 ## 🗺️ Roadmap
 
-- **Language intelligence (deferred).** A CodeMirror LSP client talking to language servers (rust-analyzer, typescript-language-server) over stdio for real completion, diagnostics, and hover is planned but not yet built. Today's autocomplete is keyword-and-document-word scaffolding. Adding the LSP client is additive: a new crate, new commands/events on the existing typed surface, and a CodeMirror client extension.
+**Shipped since the first substrate cut** (was previously "planned"): the CodeMirror **LSP client** and its `vibbi-lsp` stdio broker (completion, hover, diagnostics, outline, breadcrumbs, sticky scroll, rename, format, go-to-definition, find-references); **git staging** (per-file stage/unstage, staged/unstaged groups, commit, discard, blame, diffs); a live **status bar** (diagnostics counts, Ln/Col, language); a **Settings panel**; **inline AI completion** (manual `Alt+\` plus opt-in auto); and a broad **VS Code parity** pass (command palette, keybinding registry, menu bar with mnemonics, Go to Line / Go to Symbol in Editor, editor tab close/reopen, find/replace, code folding, layout toggles, Explorer file ops). See [`TESTING.md`](TESTING.md) for the full, testable feature inventory.
+
+**Next (VS Code parity, in priority order):**
+
+- **Code Actions / Quick Fix** (`Ctrl+.`): lightbulb plus apply-workspace-edit.
+- **Editor tabs**: right-click context menu, `Ctrl+Tab` MRU switching, pinned tabs.
+- **Find & Replace in Files**: global replace over the existing workspace search.
+- **Diff / SCM**: next/previous change navigation, inline vs side-by-side toggle, branch switcher, stage selected hunk.
+- **Status-bar pickers**: language mode, indentation, EOL, encoding.
+- **Settings editor**: searchable UI and the broader editor settings (tab size, whitespace rendering, format-on-save, auto-save, ...).
+- **Navigation**: Go to Symbol in Workspace (`Ctrl+T`), breadcrumb sibling dropdowns, Peek definition/references.
+- **Layout**: Zen mode, a secondary (right) side bar, and an Open Editors section.
+
+**Deferred by design.** All autonomous-agent / MCP work (an agentic tool loop, human-in-the-loop checkpoints, `@codebase` retrieval, ACP, browser-as-agent-tool) is intentionally out of scope until the parity pass lands. vibbi supplies the surfaces an agent would drive; it is not itself the agent.
+
+**Distribution.** Signed installers, an updater feed, and crash reporting are wired but not yet fully verified.
 
 ## 📄 License
 
