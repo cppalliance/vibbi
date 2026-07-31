@@ -228,6 +228,60 @@ fn read_file(state: State<'_, AppState>, path: String) -> Result<String, String>
         .map_err(|e| e.to_string())
 }
 
+/// Reads the image file at `path` and returns it as a `data:` URI for the
+/// Markdown preview to display inline.
+///
+/// `path` is validated against the permitted roots before the file is read, so
+/// a preview can only load images that live inside an open workspace root. The
+/// media type is inferred from the extension; an unrecognized extension falls
+/// back to `application/octet-stream` (which a browser will refuse to render as
+/// an image, failing safe rather than mislabeling content).
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, or if the validated read
+/// fails (path escapes the roots or cannot be read).
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path argument to an owned String"
+)]
+fn read_image_data_uri(state: State<'_, AppState>, path: String) -> Result<String, String> {
+    use base64::Engine as _;
+
+    let bytes = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace
+            .read_file_bytes(Path::new(&path))
+            .map_err(|e| e.to_string())?
+    };
+    let media_type = image_media_type(Path::new(&path));
+    let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
+    Ok(format!("data:{media_type};base64,{encoded}"))
+}
+
+/// The image media type for a path's extension, defaulting to
+/// `application/octet-stream` for anything unrecognized so an unknown file is
+/// never mislabeled as a renderable image.
+fn image_media_type(path: &Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("svg") => "image/svg+xml",
+        Some("bmp") => "image/bmp",
+        Some("ico") => "image/x-icon",
+        Some("avif") => "image/avif",
+        _ => "application/octet-stream",
+    }
+}
+
 /// Writes `contents` to the file at `path`, creating or truncating it.
 ///
 /// `path` is validated against the permitted roots before the file is written;
@@ -632,6 +686,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             list_roots,
             list_dir,
             read_file,
+            read_image_data_uri,
             write_file,
             create_file,
             create_dir,
@@ -796,7 +851,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 49] = [
+    const ALL_COMMANDS: [&str; 50] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -805,6 +860,7 @@ mod tests {
         "list_roots",
         "list_dir",
         "read_file",
+        "read_image_data_uri",
         "write_file",
         "create_file",
         "create_dir",
@@ -847,6 +903,26 @@ mod tests {
         "lsp_send",
         "lsp_stop",
     ];
+
+    /// Known image extensions map to their media type (case-insensitively), and
+    /// anything unrecognized falls back to `application/octet-stream` so an
+    /// unknown file is never mislabeled as a renderable image.
+    #[test]
+    fn image_media_type_maps_extensions_and_defaults_safely() {
+        assert_eq!(image_media_type(Path::new("a.png")), "image/png");
+        assert_eq!(image_media_type(Path::new("photo.JPG")), "image/jpeg");
+        assert_eq!(image_media_type(Path::new("d.jpeg")), "image/jpeg");
+        assert_eq!(image_media_type(Path::new("v.svg")), "image/svg+xml");
+        assert_eq!(image_media_type(Path::new("x.webp")), "image/webp");
+        assert_eq!(
+            image_media_type(Path::new("notes.txt")),
+            "application/octet-stream"
+        );
+        assert_eq!(
+            image_media_type(Path::new("noextension")),
+            "application/octet-stream"
+        );
+    }
 
     /// Generates the TypeScript bindings into a throwaway temp file and returns
     /// the written source, without touching the checked-in `ui/src/bindings.ts`.

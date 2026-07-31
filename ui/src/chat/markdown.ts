@@ -196,18 +196,33 @@ const md: MarkdownIt = new MarkdownIt({
 // as a change by the finalized-DOM detector; the `afterSanitizeAttributes` hook
 // still forces both to their safe values. DOMPurify strips scripts, event
 // handlers, and `javascript:` URLs on its own.
+const BASE_ALLOWED_TAGS: string[] = [
+  "p", "br", "hr", "blockquote", "pre", "code", "span", "button",
+  "strong", "em", "b", "i", "del", "s", "a",
+  "ul", "ol", "li",
+  "h1", "h2", "h3", "h4", "h5", "h6",
+  "table", "thead", "tbody", "tr", "th", "td",
+];
+const BASE_ALLOWED_ATTR: string[] = [
+  "href", "title", "class", "start", "style", "type", "aria-label", "tabindex",
+  "target", "rel",
+];
+
 const SANITIZE_CONFIG: Config = {
-  ALLOWED_TAGS: [
-    "p", "br", "hr", "blockquote", "pre", "code", "span", "button",
-    "strong", "em", "b", "i", "del", "s", "a",
-    "ul", "ol", "li",
-    "h1", "h2", "h3", "h4", "h5", "h6",
-    "table", "thead", "tbody", "tr", "th", "td",
-  ],
-  ALLOWED_ATTR: [
-    "href", "title", "class", "start", "style", "type", "aria-label", "tabindex",
-    "target", "rel",
-  ],
+  ALLOWED_TAGS: BASE_ALLOWED_TAGS,
+  ALLOWED_ATTR: BASE_ALLOWED_ATTR,
+  ALLOW_DATA_ATTR: false,
+};
+
+// A looser allow-list for the Markdown *document* preview (a trusted local file
+// the user is editing), which additionally permits inline images. This is NOT
+// used for chat (model output), where remote images are a tracking/exfil vector
+// and stay stripped. Image sources are still subject to DOMPurify's URI checks
+// (which block `javascript:`), and the preview resolves local sources to `data:`
+// URIs so they load under the existing `img-src 'self' data: https:` CSP.
+const DOCUMENT_SANITIZE_CONFIG: Config = {
+  ALLOWED_TAGS: [...BASE_ALLOWED_TAGS, "img"],
+  ALLOWED_ATTR: [...BASE_ALLOWED_ATTR, "src", "alt", "width", "height"],
   ALLOW_DATA_ATTR: false,
 };
 
@@ -299,6 +314,14 @@ export function sanitizeHtml(html: string): string {
   return DOMPurify.sanitize(html, SANITIZE_CONFIG) as string;
 }
 
+// Sanitizes rendered HTML for the trusted Markdown document preview, allowing
+// inline images in addition to the chat allow-list. Exposed for the same
+// test-boundary reason as `sanitizeHtml`.
+export function sanitizeDocumentHtml(html: string): string {
+  ensureSanitizerHooks();
+  return DOMPurify.sanitize(html, DOCUMENT_SANITIZE_CONFIG) as string;
+}
+
 // Renders untrusted Markdown to safe HTML: markdown-it (no raw HTML) then
 // DOMPurify. This is the only sanctioned way to display model output as markup.
 export function renderMarkdown(source: string): string {
@@ -317,6 +340,18 @@ export async function renderMarkdownHighlighted(source: string): Promise<string>
     // Highlighter unavailable: render plain, escaped code blocks.
   }
   return renderMarkdown(source);
+}
+
+// Same as `renderMarkdownHighlighted`, but for the trusted Markdown *document*
+// preview: images survive sanitization. The preview still resolves local image
+// sources to loadable `data:` URIs after this returns.
+export async function renderMarkdownDocument(source: string): Promise<string> {
+  try {
+    await initHighlighter();
+  } catch {
+    // Highlighter unavailable: render plain, escaped code blocks.
+  }
+  return sanitizeDocumentHtml(md.render(source ?? ""));
 }
 
 // Highlights a SINGLE fenced block for the streaming path's fence-close upgrade,

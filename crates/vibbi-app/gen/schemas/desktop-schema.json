@@ -579,6 +579,12 @@
           "markdownDescription": "Enables the read_file command without any pre-configured scope."
         },
         {
+          "description": "Enables the read_image_data_uri command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-read-image-data-uri",
+          "markdownDescription": "Enables the read_image_data_uri command without any pre-configured scope."
+        },
+        {
           "description": "Enables the rename_path command without any pre-configured scope.",
           "type": "string",
           "const": "allow-rename-path",
@@ -871,6 +877,12 @@
           "type": "string",
           "const": "deny-read-file",
           "markdownDescription": "Denies the read_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the read_image_data_uri command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-read-image-data-uri",
+          "markdownDescription": "Denies the read_image_data_uri command without any pre-configured scope."
         },
         {
           "description": "Denies the rename_path command without any pre-configured scope.",

@@ -26,6 +26,7 @@
     "allow-list-roots",
     "allow-list-dir",
     "allow-read-file",
+    "allow-read-image-data-uri",
     "allow-write-file",
     "allow-create-file",
     "allow-create-dir",

@@ -162,6 +162,20 @@ impl Workspace {
         std::fs::read_to_string(&file).map_err(Error::Io)
     }
 
+    /// Reads the file at `path` as raw bytes.
+    ///
+    /// `path` is validated to sit inside a permitted root before it is read.
+    /// Used for binary content (e.g. an image referenced by a Markdown preview)
+    /// that `read_file` would reject as non-UTF-8.
+    ///
+    /// # Errors
+    /// Returns [`Error::PathEscapesRoot`] if `path` resolves outside every
+    /// root, or [`Error::Io`] if the file cannot be read.
+    pub fn read_file_bytes(&self, path: &Path) -> Result<Vec<u8>, Error> {
+        let file = self.resolve_within_roots(path)?;
+        std::fs::read(&file).map_err(Error::Io)
+    }
+
     /// Writes `contents` to the file at `path`, creating or truncating it.
     ///
     /// `path` is validated to sit inside a permitted root before it is written;
@@ -525,6 +539,27 @@ mod tests {
         ));
         assert!(matches!(
             ws.write_file(&outside, "x").expect_err("write outside"),
+            Error::PathEscapesRoot(_)
+        ));
+    }
+
+    #[test]
+    fn read_file_bytes_reads_inside_a_root_and_rejects_outside() {
+        let root_dir = tempfile::tempdir().expect("root temp dir");
+        let inside = root_dir.path().join("image.bin");
+        std::fs::write(&inside, [0u8, 1, 2, 255]).expect("write inside");
+        let other_dir = tempfile::tempdir().expect("other temp dir");
+        let outside = other_dir.path().join("secret.bin");
+        std::fs::write(&outside, [9u8]).expect("write outside");
+        let ws = workspace_at(root_dir.path());
+
+        assert_eq!(
+            ws.read_file_bytes(&inside).expect("read inside root"),
+            vec![0u8, 1, 2, 255]
+        );
+        assert!(matches!(
+            ws.read_file_bytes(&outside)
+                .expect_err("a path outside every root must be rejected"),
             Error::PathEscapesRoot(_)
         ));
     }

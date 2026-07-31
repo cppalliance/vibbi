@@ -14,6 +14,7 @@ fn main() {
             "list_roots",
             "list_dir",
             "read_file",
+            "read_image_data_uri",
             "write_file",
             "create_file",
             "create_dir",

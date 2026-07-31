@@ -46,6 +46,10 @@ regex = "1"
 # Finder, XDG trash) instead of unlinking them, so a delete from the tree is
 # recoverable - matching an editor's expectation.
 trash = "5"
+# base64 encodes an in-workspace image's bytes into a data: URI for the Markdown
+# preview, so a local image loads under the existing `img-src ... data:` CSP with
+# no asset-protocol scope to manage.
+base64 = "0.22"
 # libgit2 bindings for the editor's git integration (the gutter change bars:
 # diff a file's buffer against its HEAD blob). Vendored so the build does not
 # depend on a system libgit2.

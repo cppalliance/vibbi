@@ -109,7 +109,7 @@ class EditorPanel implements IContentRenderer {
     // A markdown document gets a preview toggle "on the file" (top-right), like
     // Cursor / VS Code, flipping this tab between source and rendered preview.
     if (doc.languageId === "markdown") {
-      this.preview = new MarkdownPreview(this.root, this.view);
+      this.preview = new MarkdownPreview(this.root, this.view, doc.path);
       this.previewToggle = this.createPreviewToggle();
       this.root.append(this.previewToggle);
     }

@@ -82,6 +82,21 @@ export const commands = {
 	 */
 	readFile: (path: string) => __TAURI_INVOKE<string>("read_file", { path }),
 	/**
+	 *  Reads the image file at `path` and returns it as a `data:` URI for the
+	 *  Markdown preview to display inline.
+	 * 
+	 *  `path` is validated against the permitted roots before the file is read, so
+	 *  a preview can only load images that live inside an open workspace root. The
+	 *  media type is inferred from the extension; an unrecognized extension falls
+	 *  back to `application/octet-stream` (which a browser will refuse to render as
+	 *  an image, failing safe rather than mislabeling content).
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, or if the validated read
+	 *  fails (path escapes the roots or cannot be read).
+	 */
+	readImageDataUri: (path: string) => __TAURI_INVOKE<string>("read_image_data_uri", { path }),
+	/**
 	 *  Writes `contents` to the file at `path`, creating or truncating it.
 	 * 
 	 *  `path` is validated against the permitted roots before the file is written;

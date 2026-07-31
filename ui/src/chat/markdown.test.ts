@@ -11,6 +11,7 @@ import {
   initHighlighter,
   renderMarkdown,
   renderMarkdownHighlighted,
+  sanitizeDocumentHtml,
   sanitizeHtml,
 } from "./markdown";
 
@@ -191,5 +192,26 @@ describe("renderMarkdownHighlighted awaits the highlighter before rendering", ()
     // Because it awaits init, the keyword token is coloured rather than plain.
     expect(html.toLowerCase()).toContain(`color:${anyspherePalette.keyword.toLowerCase()}`);
     expect(html).toContain("vibbi-chat-code");
+  });
+});
+
+describe("image handling differs between document preview and chat", () => {
+  const withImage = '<p><img src="a.png" alt="diagram"></p>';
+
+  it("keeps images in the document (trusted file) sanitizer", () => {
+    const clean = sanitizeDocumentHtml(withImage);
+    expect(clean).toContain("<img");
+    expect(clean).toContain('src="a.png"');
+    expect(clean).toContain('alt="diagram"');
+  });
+
+  it("still strips images in the chat (untrusted output) sanitizer", () => {
+    expect(sanitizeHtml(withImage)).not.toContain("<img");
+  });
+
+  it("drops a javascript: image source even in the document sanitizer", () => {
+    // eslint-disable-next-line no-script-url -- asserting it is stripped
+    const clean = sanitizeDocumentHtml('<img src="javascript:alert(1)" alt="x">');
+    expect(clean).not.toContain("javascript:");
   });
 });
