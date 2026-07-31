@@ -67,6 +67,9 @@ import { mirrorDocChange } from "./viewSync";
 export interface CreateEditorViewOptions {
   readonly onChange?: (content: string) => void;
   readonly lspExtension?: Extension;
+  // Called with the primary cursor's 0-based (line, character) whenever the
+  // selection or document changes, so the panel can update its breadcrumbs.
+  readonly onCursorChange?: (line: number, character: number) => void;
 }
 
 // The editor's baseline extensions, matching a code editor's expected chrome:
@@ -142,7 +145,7 @@ export function createEditorView(
     extensions.push(language);
   }
 
-  const { onChange, lspExtension } = options;
+  const { onChange, lspExtension, onCursorChange } = options;
 
   if (lspExtension) {
     // A language server owns this document's completions (via `languageData`),
@@ -165,6 +168,12 @@ export function createEditorView(
 
   extensions.push(
     EditorView.updateListener.of((update) => {
+      // Report cursor movement (and moves caused by edits) for the breadcrumbs.
+      if (onCursorChange && (update.selectionSet || update.docChanged)) {
+        const head = update.state.selection.main.head;
+        const line = update.state.doc.lineAt(head);
+        onCursorChange(line.number - 1, head - line.from);
+      }
       if (!update.docChanged) {
         return;
       }

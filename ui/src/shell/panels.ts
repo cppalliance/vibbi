@@ -15,7 +15,12 @@ import { refreshBlame } from "../editor/blame";
 import { createEditorView } from "../editor/editorView";
 import { refreshGitGutter } from "../editor/gitGutter";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
-import { editorLspExtension } from "../editor/lsp/client";
+import { documentSymbols, editorLspExtension } from "../editor/lsp/client";
+import {
+  type OutlineSymbol,
+  symbolKindIcon,
+  symbolPathAtPosition,
+} from "../editor/lsp/outline";
 import { MarkdownPreview } from "../editor/markdownPreview";
 import Problems from "../problems/Problems";
 import SideBar from "./SideBar";
@@ -24,10 +29,12 @@ import {
   documents,
   registerEditorView,
   resolvePanelDocument,
+  revealEditorPosition,
   tabTitle,
   unregisterEditorView,
   type EditorPanelParams,
 } from "../services/editor";
+import { basename } from "../services/path";
 
 // A minimal placeholder panel: a centered label naming what will eventually
 // live here. `params.label` (falling back to the panel id) selects the text.
@@ -65,6 +72,15 @@ class EditorPanel implements IContentRenderer {
   // debounce timer for recomputing the git gutter as the buffer is edited.
   private path: string | undefined;
   private gitTimer: number | undefined;
+  // Breadcrumbs: the bar element, the document's cached LSP symbols, the current
+  // 0-based cursor position, and a debounce timer for re-querying symbols after
+  // edits. The editor host is the CodeMirror mount point below the bar.
+  private breadcrumbs: HTMLElement | null = null;
+  private editorHost: HTMLElement | null = null;
+  private symbols: readonly OutlineSymbol[] = [];
+  private cursorLine = 0;
+  private cursorCharacter = 0;
+  private symbolTimer: number | undefined;
   // The rendered-Markdown preview overlay and its toggle button, present only
   // for a markdown document (null otherwise).
   private preview: MarkdownPreview | null = null;
@@ -93,18 +109,35 @@ class EditorPanel implements IContentRenderer {
     } catch (error) {
       console.error("vibbi: failed to set up language server for editor", error);
     }
-    this.view = createEditorView(this.root, doc, {
+    // A breadcrumb bar tops the panel; the editor mounts in a host below it, so
+    // the two stack vertically (the panel is a flex column).
+    this.breadcrumbs = document.createElement("div");
+    this.breadcrumbs.className = "vibbi-breadcrumbs";
+    this.editorHost = document.createElement("div");
+    this.editorHost.className = "vibbi-editor-host";
+    this.root.append(this.breadcrumbs, this.editorHost);
+    this.view = createEditorView(this.editorHost, doc, {
       onChange: (content) => {
         documents.updateContent(doc.id, content);
         // Reflect the dirty state in the tab title as the user types.
         panelApi.setTitle(tabTitle(doc.id));
         // Recompute the git gutter after edits settle.
         this.scheduleGitRefresh();
+        // Symbols may have moved/changed; re-query them (debounced).
+        this.scheduleSymbolRefresh();
+      },
+      onCursorChange: (line, character) => {
+        this.cursorLine = line;
+        this.cursorCharacter = character;
+        this.renderBreadcrumbs();
       },
       ...(lspExtension ? { lspExtension } : {}),
     });
     // Publish the live view so a search result can scroll it into position.
     registerEditorView(doc.id, this.view);
+    // Seed the breadcrumbs (filename now, symbols once the server answers).
+    this.renderBreadcrumbs();
+    void this.refreshSymbols();
     // Seed the git gutter from the file's current state.
     this.refreshGit();
     // A markdown document gets a preview toggle "on the file" (top-right), like
@@ -161,8 +194,99 @@ class EditorPanel implements IContentRenderer {
     }
   }
 
+  // Debounces a document-symbol re-query so a burst of edits triggers one fetch.
+  private scheduleSymbolRefresh(): void {
+    window.clearTimeout(this.symbolTimer);
+    this.symbolTimer = window.setTimeout(() => void this.refreshSymbols(), 500);
+  }
+
+  // Re-queries the document's LSP symbols into the cache, then repaints the
+  // breadcrumbs. A no-op-ish for a document with no server (returns an empty
+  // tree), leaving the breadcrumbs at just the filename.
+  private async refreshSymbols(): Promise<void> {
+    const docId = this.docId;
+    if (!docId) {
+      return;
+    }
+    const doc = documents.get(docId);
+    if (!doc) {
+      return;
+    }
+    const next = await documentSymbols(doc);
+    // The panel may have been disposed or rebound while the request was in
+    // flight; only apply if this is still the same document.
+    if (this.docId !== docId) {
+      return;
+    }
+    this.symbols = next;
+    this.renderBreadcrumbs();
+  }
+
+  // Repaints the breadcrumb bar: the file name, then the chain of symbols
+  // containing the cursor, each clickable to jump to it.
+  private renderBreadcrumbs(): void {
+    const bar = this.breadcrumbs;
+    const docId = this.docId;
+    if (!bar || !docId) {
+      return;
+    }
+    const doc = documents.get(docId);
+    bar.replaceChildren();
+    const fileName = doc ? basename(doc.title) : "";
+    bar.append(this.breadcrumbItem(fileName, "symbol-file", null));
+
+    const path = symbolPathAtPosition(this.symbols, this.cursorLine, this.cursorCharacter);
+    for (const symbol of path) {
+      bar.append(this.breadcrumbSeparator());
+      bar.append(
+        this.breadcrumbItem(symbol.name, symbolKindIcon(symbol.kind), symbol),
+      );
+    }
+  }
+
+  // One breadcrumb segment. A segment with a `symbol` is a button that jumps to
+  // it; the leading file segment (symbol null) is a plain, non-interactive label.
+  private breadcrumbItem(
+    label: string,
+    icon: string,
+    symbol: OutlineSymbol | null,
+  ): HTMLElement {
+    const element = document.createElement(symbol ? "button" : "span");
+    element.className = "vibbi-breadcrumb-item";
+    const glyph = document.createElement("i");
+    glyph.className = `codicon codicon-${icon}`;
+    glyph.setAttribute("aria-hidden", "true");
+    const text = document.createElement("span");
+    text.textContent = label;
+    element.append(glyph, text);
+    if (symbol && element instanceof HTMLButtonElement) {
+      element.type = "button";
+      element.addEventListener("click", () => {
+        if (this.docId) {
+          revealEditorPosition(
+            this.docId,
+            symbol.selectionLine + 1,
+            symbol.selectionCharacter + 1,
+          );
+        }
+      });
+    }
+    return element;
+  }
+
+  // The chevron between breadcrumb segments.
+  private breadcrumbSeparator(): HTMLElement {
+    const separator = document.createElement("i");
+    separator.className = "codicon codicon-chevron-right vibbi-breadcrumb-sep";
+    separator.setAttribute("aria-hidden", "true");
+    return separator;
+  }
+
   dispose(): void {
     window.clearTimeout(this.gitTimer);
+    window.clearTimeout(this.symbolTimer);
+    this.breadcrumbs = null;
+    this.editorHost = null;
     this.preview?.dispose();
     this.preview = null;
     this.previewToggle = null;
