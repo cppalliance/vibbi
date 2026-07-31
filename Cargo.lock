@@ -5182,6 +5182,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "vibbi-lsp"
+version = "0.0.0"
+dependencies = [
+ "thiserror 2.0.19",
+]
+
+[[package]]
 name = "vibbi-pty"
 version = "0.0.0"
 dependencies = [

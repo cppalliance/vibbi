@@ -14,6 +14,7 @@ vibbi-fs = { path = "crates/vibbi-fs", version = "0.0.0" }
 vibbi-pty = { path = "crates/vibbi-pty", version = "0.0.0" }
 vibbi-browser = { path = "crates/vibbi-browser", version = "0.0.0" }
 vibbi-chat = { path = "crates/vibbi-chat", version = "0.0.0" }
+vibbi-lsp = { path = "crates/vibbi-lsp", version = "0.0.0" }
 
 # Shared external versions.
 serde = { version = "1", features = ["derive"] }
