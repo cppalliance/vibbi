@@ -513,12 +513,47 @@ export const commands = {
 	 *  cannot be written.
 	 */
 	chatSetModel: (model: string) => __TAURI_INVOKE<null>("chat_set_model", { model }),
+	/**
+	 *  Starts a language server for `language` rooted at `root`, returning its id.
+	 * 
+	 *  `root` is the working directory the server runs in (the workspace folder), so
+	 *  it discovers the project's configuration; the LSP `initialize` handshake is
+	 *  driven by the frontend client. Messages from the server stream to the `main`
+	 *  webview as [`LspMessage`]. The spawn runs on a blocking thread so the async
+	 *  foreground is never blocked.
+	 * 
+	 *  # Errors
+	 *  Returns a message if `language` has no configured server, the server process
+	 *  cannot be started, the blocking task fails, or the state lock is poisoned.
+	 */
+	lspStart: (language: string, root: string) => __TAURI_INVOKE<number>("lsp_start", { language, root }),
+	/**
+	 *  Sends one JSON-RPC `message` (no framing) to server `id`.
+	 * 
+	 *  # Errors
+	 *  Returns a message if there is no such server, the state lock is poisoned, or
+	 *  the write to the server's stdin fails.
+	 */
+	lspSend: (id: number, message: string) => __TAURI_INVOKE<null>("lsp_send", { id, message }),
+	/**
+	 *  Stops language server `id`, terminating its process and reaping its reader
+	 *  thread.
+	 * 
+	 *  Stopping an unknown or already-stopped server is not an error. The
+	 *  terminating join runs on a blocking thread so the async foreground is never
+	 *  blocked.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned or the blocking task fails.
+	 */
+	lspStop: (id: number) => __TAURI_INVOKE<null>("lsp_stop", { id }),
 };
 
 /** Events */
 export const events = {
 	browserNavState: makeEvent<NavStateEvent>("browser://nav-state"),
 	chatDelta: makeEvent<ChatDelta>("chat://delta"),
+	lspMessage: makeEvent<LspMessage>("lsp://message"),
 	terminalData: makeEvent<TerminalOutput>("terminal://data"),
 	workspaceFsChange: makeEvent<FsChangeEvent>("workspace://fs-change"),
 };
@@ -738,6 +773,20 @@ export type GitStatusEntry = {
 	path: string,
 	/**  How the file changed relative to HEAD. */
 	status: GitFileStatus,
+};
+
+/**
+ *  One JSON-RPC message from a language server, forwarded to the frontend.
+ * 
+ *  [`LspMessage::id`] identifies which server produced it, so a single
+ *  subscription routes to the right client. The `message` is the raw JSON
+ *  (no framing headers); the frontend's LSP client parses it.
+ */
+export type LspMessage = {
+	/**  The server that produced the message. */
+	id: number,
+	/**  The raw JSON-RPC message text. */
+	message: string,
 };
 
 /**

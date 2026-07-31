@@ -63,6 +63,9 @@
     "allow-chat-send",
     "allow-chat-cancel",
     "allow-chat-get-config",
-    "allow-chat-set-model"
+    "allow-chat-set-model",
+    "allow-lsp-start",
+    "allow-lsp-send",
+    "allow-lsp-stop"
   ]
 }

@@ -52,6 +52,9 @@ fn main() {
             "chat_cancel",
             "chat_get_config",
             "chat_set_model",
+            "lsp_start",
+            "lsp_send",
+            "lsp_stop",
         ]),
     ));
     if let Err(error) = result {

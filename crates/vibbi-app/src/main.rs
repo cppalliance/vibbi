@@ -11,6 +11,7 @@
 
 mod browser;
 mod chat;
+mod lsp;
 mod terminal;
 
 use std::collections::HashMap;
@@ -29,6 +30,7 @@ use vibbi_fs::workspace::{self, DirEntry, Workspace, WorkspaceRoot};
 
 use crate::browser::BrowserManager;
 use crate::chat::ChatManager;
+use crate::lsp::LspManager;
 use crate::terminal::TerminalManager;
 
 /// The typed filesystem-change event carried to the frontend.
@@ -668,12 +670,16 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             chat::chat_cancel,
             chat::chat_get_config,
             chat::chat_set_model,
+            lsp::lsp_start,
+            lsp::lsp_send,
+            lsp::lsp_stop,
         ])
         .events(tauri_specta::collect_events![
             FsChangeEvent,
             browser::NavStateEvent,
             terminal::TerminalOutput,
             chat::ChatDelta,
+            lsp::LspMessage,
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Throw)
         .dangerously_cast_bigints_to_number()
@@ -756,6 +762,7 @@ fn run() -> tauri::Result<()> {
             app.manage(BrowserManager::new());
             app.manage(TerminalManager::new());
             app.manage(ChatManager::new());
+            app.manage(LspManager::new());
             Ok(())
         })
         .build(tauri::generate_context!())?
@@ -771,6 +778,11 @@ fn run() -> tauri::Result<()> {
                 if let Some(manager) = handle.try_state::<ChatManager>() {
                     manager.shutdown_all();
                 }
+                // Terminate any live language servers so no server child or
+                // reader thread outlives the app.
+                if let Some(manager) = handle.try_state::<LspManager>() {
+                    manager.shutdown_all();
+                }
             }
         });
     Ok(())
@@ -784,7 +796,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 46] = [
+    const ALL_COMMANDS: [&str; 49] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -831,6 +843,9 @@ mod tests {
         "chat_cancel",
         "chat_get_config",
         "chat_set_model",
+        "lsp_start",
+        "lsp_send",
+        "lsp_stop",
     ];
 
     /// Generates the TypeScript bindings into a throwaway temp file and returns

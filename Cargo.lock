@@ -5124,6 +5124,7 @@ dependencies = [
  "vibbi-chat",
  "vibbi-core",
  "vibbi-fs",
+ "vibbi-lsp",
  "vibbi-pty",
  "webview2-com",
  "windows 0.61.3",

@@ -555,6 +555,24 @@
           "markdownDescription": "Enables the load_settings command without any pre-configured scope."
         },
         {
+          "description": "Enables the lsp_send command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lsp-send",
+          "markdownDescription": "Enables the lsp_send command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the lsp_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lsp-start",
+          "markdownDescription": "Enables the lsp_start command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the lsp_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lsp-stop",
+          "markdownDescription": "Enables the lsp_stop command without any pre-configured scope."
+        },
+        {
           "description": "Enables the read_file command without any pre-configured scope.",
           "type": "string",
           "const": "allow-read-file",
@@ -829,6 +847,24 @@
           "type": "string",
           "const": "deny-load-settings",
           "markdownDescription": "Denies the load_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lsp_send command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lsp-send",
+          "markdownDescription": "Denies the lsp_send command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lsp_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lsp-start",
+          "markdownDescription": "Denies the lsp_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lsp_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lsp-stop",
+          "markdownDescription": "Denies the lsp_stop command without any pre-configured scope."
         },
         {
           "description": "Denies the read_file command without any pre-configured scope.",

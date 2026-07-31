@@ -21,6 +21,7 @@ vibbi-fs.workspace = true
 vibbi-pty.workspace = true
 vibbi-browser.workspace = true
 vibbi-chat.workspace = true
+vibbi-lsp.workspace = true
 tauri.workspace = true
 tauri-plugin-dialog.workspace = true
 tauri-plugin-updater.workspace = true
