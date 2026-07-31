@@ -589,6 +589,52 @@ body,
   height: 100%;
 }
 
+/* Sticky scroll: pinned scope headers overlaid on the top of the editor host. */
+.vibbi-sticky-scroll {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  background: var(--vibbi-bg);
+  border-bottom: 1px solid var(--vibbi-border);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 20%);
+}
+
+.vibbi-sticky-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 1px 10px;
+  background: none;
+  border: none;
+  color: var(--vibbi-fg);
+  font-family: var(--vibbi-font-mono);
+  font-variant-ligatures: none;
+  font-size: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.vibbi-sticky-row:hover {
+  background: var(--vibbi-selected);
+}
+
+.vibbi-sticky-row .codicon {
+  flex: 0 0 auto;
+  color: var(--vibbi-fg-dim);
+}
+
+.vibbi-sticky-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Breadcrumb bar: file name then the symbol path at the cursor. */
 .vibbi-breadcrumbs {
   flex: 0 0 auto;

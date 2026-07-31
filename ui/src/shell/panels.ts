@@ -22,6 +22,7 @@ import {
   symbolPathAtPosition,
 } from "../editor/lsp/outline";
 import { MarkdownPreview } from "../editor/markdownPreview";
+import { StickyScroll } from "../editor/stickyScroll";
 import Problems from "../problems/Problems";
 import SideBar from "./SideBar";
 import { SolidPanel } from "./SolidPanel";
@@ -82,6 +83,8 @@ class EditorPanel implements IContentRenderer {
   private cursorLine = 0;
   private cursorCharacter = 0;
   private symbolTimer: number | undefined;
+  // Sticky-scroll overlay pinning the enclosing scope headers to the top.
+  private sticky: StickyScroll | null = null;
   // The rendered-Markdown preview overlay and its toggle button, present only
   // for a markdown document (null otherwise).
   private preview: MarkdownPreview | null = null;
@@ -138,6 +141,22 @@ class EditorPanel implements IContentRenderer {
     });
     // Publish the live view so a search result can scroll it into position.
     registerEditorView(doc.id, this.view);
+    // Sticky scroll pins the enclosing scope headers to the top of the editor as
+    // it scrolls, jumping to a scope when its header row is clicked.
+    this.sticky = new StickyScroll(
+      this.editorHost,
+      this.view,
+      () => this.symbols,
+      (symbol) => {
+        if (this.docId) {
+          revealEditorPosition(
+            this.docId,
+            symbol.selectionLine + 1,
+            symbol.selectionCharacter + 1,
+          );
+        }
+      },
+    );
     // Seed the breadcrumbs (filename now, symbols once the server answers).
     this.renderBreadcrumbs();
     void this.refreshSymbols();
@@ -223,6 +242,8 @@ class EditorPanel implements IContentRenderer {
     }
     this.symbols = next;
     this.renderBreadcrumbs();
+    // Repaint sticky headers against the new symbols at the current scroll.
+    this.sticky?.update();
   }
 
   // Repaints the breadcrumb bar: the file name, then the chain of symbols
@@ -288,6 +309,8 @@ class EditorPanel implements IContentRenderer {
   dispose(): void {
     window.clearTimeout(this.gitTimer);
     window.clearTimeout(this.symbolTimer);
+    this.sticky?.dispose();
+    this.sticky = null;
     this.breadcrumbs = null;
     this.editorHost = null;
     this.preview?.dispose();
