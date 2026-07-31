@@ -68,6 +68,7 @@ export const MENUS: readonly Menu[] = [
       { separator: true },
       { commandId: "browser.open" },
       { separator: true },
+      { commandId: "view.toggleWordWrap" },
       { commandId: "view.toggleTheme" },
       { separator: true },
       { commandId: "view.zoomIn" },

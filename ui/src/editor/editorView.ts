@@ -47,6 +47,7 @@ import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 
 import { gitBlameExtension } from "./blame";
 import { keywordCompletions } from "./completion";
+import { wordWrapField } from "./editorSettings";
 import type { EditorDocument } from "./documents";
 import { gitGutter } from "./gitGutter";
 import { languageExtension } from "./languageSupport";
@@ -125,7 +126,9 @@ function baseExtensions(): Extension[] {
       ...completionKeymap,
       indentWithTab,
     ]),
-    EditorView.lineWrapping,
+    // Word wrap lives in a compartment so "Toggle Word Wrap" can flip it on
+    // every open editor at runtime; it seeds from the persisted setting.
+    wordWrapField(),
   ];
 }
 

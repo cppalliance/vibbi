@@ -62,6 +62,18 @@ export function viewCount(docId: string): number {
   return viewsByDoc.get(docId)?.size ?? 0;
 }
 
+// Every live editor view across all documents. Used to apply a global editor
+// setting change (e.g. word wrap) to every open editor at once.
+export function allViews(): EditorView[] {
+  const views: EditorView[] = [];
+  for (const set of viewsByDoc.values()) {
+    for (const view of set) {
+      views.push(view);
+    }
+  }
+  return views;
+}
+
 // Mirrors a view's document change into the other views of the same document.
 // A no-op for a non-doc change, an already-mirrored transaction, or a document
 // with only one view. The mirrored dispatch carries only the change set, so each

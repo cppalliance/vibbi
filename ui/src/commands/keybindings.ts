@@ -31,6 +31,7 @@ export const KEYBINDINGS: readonly Keybinding[] = [
   { chord: "Ctrl+Shift+=", command: "view.zoomIn" },
   { chord: "Ctrl+-", command: "view.zoomOut" },
   { chord: "Ctrl+0", command: "view.resetZoom" },
+  { chord: "Alt+Z", command: "view.toggleWordWrap" },
   { chord: "Ctrl+Shift+`", command: "terminal.new" },
   { chord: "Ctrl+Shift+5", command: "terminal.split" },
 ];

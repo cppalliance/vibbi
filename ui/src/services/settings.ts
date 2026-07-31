@@ -12,6 +12,8 @@ export interface Settings {
   readonly theme?: Theme;
   // The UI zoom factor (1.0 is 100%); see the zoom service for the range.
   readonly zoom?: number;
+  // Whether the editor wraps long lines (VS Code `editor.wordWrap`).
+  readonly wordWrap?: boolean;
 }
 
 // The last known settings, kept in memory so `updateSettings` can merge a
@@ -44,12 +46,15 @@ function parseSettings(raw: string): Settings {
     return {};
   }
   const obj = parsed as Record<string, unknown>;
-  const result: { theme?: Theme; zoom?: number } = {};
+  const result: { theme?: Theme; zoom?: number; wordWrap?: boolean } = {};
   if (obj.theme === "dark" || obj.theme === "light") {
     result.theme = obj.theme;
   }
   if (typeof obj.zoom === "number" && Number.isFinite(obj.zoom)) {
     result.zoom = obj.zoom;
+  }
+  if (typeof obj.wordWrap === "boolean") {
+    result.wordWrap = obj.wordWrap;
   }
   return result;
 }

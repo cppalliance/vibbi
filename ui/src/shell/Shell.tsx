@@ -17,10 +17,12 @@ import { dispatchKeybinding } from "../commands/keybindings";
 import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
+import { initEditorSettings } from "../editor/editorSettings";
 import { languageLabel } from "../editor/language";
 import { diagnosticCounts, problemsByFile } from "../editor/lsp/diagnostics";
 import { focusPanel, setSidebarTitle } from "../services/dock";
 import { activeCursor, activeEditorDoc } from "../services/editor";
+import { initSettings } from "../services/settings";
 import { initTheme } from "../services/theme";
 import { activeView, viewLabel } from "../services/workbench";
 import { formatZoomPercent, initZoom, resetZoom, zoom } from "../services/zoom";
@@ -51,6 +53,9 @@ export default function Shell(): JSX.Element {
   // webview) is mounted; a first run resolves to 100%.
   onMount(() => {
     void initZoom();
+    // Seed editor preferences (word wrap) from the persisted settings; defaults
+    // to wrapping on when nothing is saved.
+    void initSettings().then((saved) => initEditorSettings(saved.wordWrap ?? true));
   });
 
   // Global keybindings: one handler dispatches every chord through the

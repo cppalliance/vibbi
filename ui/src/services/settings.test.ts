@@ -48,10 +48,18 @@ describe("mergeSettings", () => {
 });
 
 describe("loadSettings validation", () => {
-  it("keeps a well-shaped theme and zoom", async () => {
-    loadSettingsMock.mockResolvedValue(JSON.stringify({ theme: "light", zoom: 1.4 }));
+  it("keeps a well-shaped theme, zoom, and wordWrap", async () => {
+    loadSettingsMock.mockResolvedValue(
+      JSON.stringify({ theme: "light", zoom: 1.4, wordWrap: false }),
+    );
     const { loadSettings } = await import("./settings");
-    expect(await loadSettings()).toEqual({ theme: "light", zoom: 1.4 });
+    expect(await loadSettings()).toEqual({ theme: "light", zoom: 1.4, wordWrap: false });
+  });
+
+  it("drops a non-boolean wordWrap", async () => {
+    loadSettingsMock.mockResolvedValue(JSON.stringify({ wordWrap: "yes" }));
+    const { loadSettings } = await import("./settings");
+    expect(await loadSettings()).toEqual({});
   });
 
   it("drops an unknown theme and a non-numeric zoom", async () => {

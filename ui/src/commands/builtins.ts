@@ -11,6 +11,7 @@ import {
   goToDefinitionAction,
   renameSymbolAction,
 } from "../editor/lsp/actions";
+import { toggleWordWrap } from "../editor/editorSettings";
 import { openBrowserPanel } from "../services/browser";
 import { newChatPanel } from "../services/chat";
 import { notifyInfo } from "../services/notifications";
@@ -216,6 +217,13 @@ export function registerBuiltinCommands(): void {
           action: { label: "OK", run: () => {} },
         });
       },
+    },
+    {
+      id: "view.toggleWordWrap",
+      title: "Toggle Word Wrap",
+      category: "View",
+      keybinding: "Alt+Z",
+      run: () => toggleWordWrap(),
     },
     {
       id: "view.toggleTheme",
