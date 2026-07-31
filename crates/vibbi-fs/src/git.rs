@@ -260,6 +260,18 @@ pub fn commit(root: &Path, message: &str) -> Result<(), GitError> {
     Ok(())
 }
 
+/// Discovers the repository containing `path`, tolerating a `path` that no
+/// longer exists (a deleted file): discovery then starts from its parent
+/// directory, which is still on disk.
+fn discover_repo(path: &Path) -> Result<Repository, GitError> {
+    let start = if path.exists() {
+        path
+    } else {
+        path.parent().unwrap_or(path)
+    };
+    Repository::discover(start).map_err(|_| GitError::NotARepository)
+}
+
 /// The workspace-relative, forward-slash path of `path` within its repository's
 /// work tree. Handles a deleted file (whose own path cannot be canonicalized) by
 /// resolving through its parent directory.
@@ -304,7 +316,7 @@ fn workdir_relative(repo: &Repository, path: &Path) -> Result<String, GitError> 
 /// [`GitError::NotARepository`] when `path` is not in a work tree, or
 /// [`GitError::Git`] on any libgit2 failure.
 pub fn stage(path: &Path) -> Result<(), GitError> {
-    let repo = Repository::discover(path).map_err(|_| GitError::NotARepository)?;
+    let repo = discover_repo(path)?;
     let rel = workdir_relative(&repo, path)?;
     let mut index = repo.index()?;
     if path.exists() {
@@ -324,7 +336,7 @@ pub fn stage(path: &Path) -> Result<(), GitError> {
 /// [`GitError::NotARepository`] when `path` is not in a work tree, or
 /// [`GitError::Git`] on any libgit2 failure.
 pub fn unstage(path: &Path) -> Result<(), GitError> {
-    let repo = Repository::discover(path).map_err(|_| GitError::NotARepository)?;
+    let repo = discover_repo(path)?;
     let rel = workdir_relative(&repo, path)?;
     if let Ok(head) = repo.head() {
         let commit = head.peel_to_commit()?;
@@ -820,6 +832,36 @@ mod tests {
         let entries = status(&roots).expect("status unstaged");
         assert!(entries.iter().any(|e| e.path.ends_with("a.txt") && !e.staged));
         assert!(!entries.iter().any(|e| e.path.ends_with("a.txt") && e.staged));
+    }
+
+    #[test]
+    fn stage_and_unstage_a_deletion() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        init_repo_with_file(dir.path(), "a.txt", "one\n");
+        let roots = vec![dir.path().to_path_buf()];
+        let file = dir.path().join("a.txt");
+        std::fs::remove_file(&file).expect("delete");
+
+        // The deletion starts unstaged.
+        let entries = status(&roots).expect("status");
+        assert!(entries
+            .iter()
+            .any(|e| e.path.ends_with("a.txt") && !e.staged && e.status == GitFileStatus::Deleted));
+
+        // Staging the deletion (the file is gone, so discovery must use the
+        // parent dir) records it in the index.
+        stage(&file).expect("stage deletion");
+        let entries = status(&roots).expect("status staged");
+        assert!(entries
+            .iter()
+            .any(|e| e.path.ends_with("a.txt") && e.staged && e.status == GitFileStatus::Deleted));
+
+        // And it can be unstaged again.
+        unstage(&file).expect("unstage deletion");
+        let entries = status(&roots).expect("status unstaged");
+        assert!(entries
+            .iter()
+            .any(|e| e.path.ends_with("a.txt") && !e.staged && e.status == GitFileStatus::Deleted));
     }
 
     #[test]
