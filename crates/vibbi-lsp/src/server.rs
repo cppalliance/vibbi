@@ -16,6 +16,21 @@ use std::thread::JoinHandle;
 use crate::error::LspError;
 use crate::frame::{encode_frame, read_frame};
 
+/// Applies the Windows `CREATE_NO_WINDOW` creation flag so a console-subsystem
+/// child (a language server, or the `taskkill`/`cmd` helpers) does not pop its
+/// own console window when spawned from vibbi's GUI (`windows_subsystem`)
+/// process. A no-op on other platforms.
+#[cfg_attr(not(windows), allow(unused_variables))]
+fn hide_console(command: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // winbase.h CREATE_NO_WINDOW: run without allocating a console.
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+}
+
 /// A handle to a spawned language server and its reader thread.
 pub struct LspServer {
     child: Child,
@@ -44,14 +59,15 @@ impl LspServer {
     where
         F: Fn(String) + Send + 'static,
     {
-        let mut child = Command::new(program)
+        let mut command = Command::new(program);
+        command
             .args(args)
             .current_dir(cwd)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(LspError::Spawn)?;
+            .stderr(Stdio::null());
+        hide_console(&mut command);
+        let mut child = command.spawn().map_err(LspError::Spawn)?;
 
         let stdin = child.stdin.take().ok_or(LspError::Pipe)?;
         let stdout = child.stdout.take().ok_or(LspError::Pipe)?;
@@ -93,12 +109,13 @@ impl LspServer {
         #[cfg(windows)]
         {
             let pid = self.child.id();
-            let _ = Command::new("taskkill")
-                .args(["/T", "/F", "/PID", &pid.to_string()])
+            let mut kill = Command::new("taskkill");
+            kill.args(["/T", "/F", "/PID", &pid.to_string()])
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
+                .stderr(Stdio::null());
+            hide_console(&mut kill);
+            let _ = kill.status();
         }
         let _ = self.child.kill();
         let _ = self.child.wait();
