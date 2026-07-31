@@ -12,6 +12,7 @@ import { type UnlistenFn } from "@tauri-apps/api/event";
 import { commands, events } from "../bindings";
 import type { NavState } from "../browser/navState";
 import { getDockApi } from "./dock";
+import { editorGroupTarget } from "./editorGroup";
 
 // A rectangle in the main webview's logical-pixel space, mirroring the Rust
 // `PanelRect`. Measured from a panel's content region with getBoundingClientRect.
@@ -161,6 +162,10 @@ export function openBrowserPanel(url: string = DEFAULT_HOME_URL): string | null 
     component: "browser",
     title: "Browser",
     params: { url },
+    // Open in the center editor area, never the active group - which, since the
+    // Browser button lives in the side bar, would otherwise drop the browser
+    // into the side-bar group and bury the activity bar and tree (a softlock).
+    position: editorGroupTarget(api),
   });
   panel.api.setActive();
   return id;

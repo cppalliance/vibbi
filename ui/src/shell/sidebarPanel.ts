@@ -99,6 +99,25 @@ export function configureSidebarGroup(api: DockviewApi): void {
   group.api.setConstraints({ minimumWidth: SIDEBAR_MIN_WIDTH });
 }
 
+// Removes any panel that is not the side bar from the side bar's group.
+//
+// The side-bar group's header is hidden and it is locked, so a foreign panel
+// that ends up there (e.g. a browser opened before the placement fix, persisted
+// in an old layout) has no tab to select and buries the activity bar and tree -
+// a softlock. Evicting such panels on restore heals a bad saved layout; it is a
+// no-op when the group holds only the side bar. Snapshots the panel list first
+// so removal does not disturb the iteration.
+export function evictForeignSidebarPanels(api: DockviewApi): void {
+  const group = api.getPanel(SIDEBAR_PANEL_ID)?.group;
+  if (!group) {
+    return;
+  }
+  const foreign = group.panels.filter((panel) => panel.id !== SIDEBAR_PANEL_ID);
+  for (const panel of foreign) {
+    api.removePanel(panel);
+  }
+}
+
 // Hides the side-bar group's tab/header (its `.dv-tabs-and-actions-container`).
 // dockview-core 7.0.4 exposes the group's header as a mutable `IHeader`; setting
 // `hidden` removes the tab strip for THIS group only and is serialized as

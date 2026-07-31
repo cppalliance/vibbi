@@ -14,6 +14,7 @@ import { loadLayout, saveLayout } from "./layout";
 import {
   addSidebarPanel,
   configureSidebarGroup,
+  evictForeignSidebarPanels,
   hideSidebarHeader,
   needsSidebarPanel,
 } from "./sidebarPanel";
@@ -78,6 +79,10 @@ export default function Dock(): JSX.Element {
             hideSidebarHeader(api);
             configureSidebarGroup(api);
           }
+          // Heal a bad saved layout: evict anything that wound up sharing the
+          // side-bar group (e.g. a browser opened before the placement fix),
+          // which would otherwise bury the activity bar and softlock the app.
+          evictForeignSidebarPanels(api);
           // Lock every restored chat and terminal group so a dragged editor tab
           // cannot land among the agent conversations or in the terminal panel.
           lockChatGroups(api);
