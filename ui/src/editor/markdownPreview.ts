@@ -42,13 +42,22 @@ export class MarkdownPreview {
 
     const source = this.view.state.doc.toString();
     const token = (this.renderToken += 1);
-    const { renderMarkdownHighlighted } = await import("../chat/markdown");
-    const html = await renderMarkdownHighlighted(source);
+    let html: string;
+    try {
+      const { renderMarkdownHighlighted } = await import("../chat/markdown");
+      html = await renderMarkdownHighlighted(source);
+    } catch (err) {
+      // A failed chunk load or render must not leave a blank tab or an
+      // unhandled rejection; show a small, trusted notice instead.
+      console.warn("markdown preview failed to render", err);
+      html = "<p>Preview failed to render.</p>";
+    }
     if (this.disposed || !this.visible || token !== this.renderToken || !this.element) {
       return;
     }
     // `html` is sanitized by renderMarkdownHighlighted (markdown-it with raw
-    // HTML off, then DOMPurify), so assigning it as markup is safe.
+    // HTML off, then DOMPurify) or the trusted fallback above, so assigning it
+    // as markup is safe.
     this.element.innerHTML = html;
   }
 
