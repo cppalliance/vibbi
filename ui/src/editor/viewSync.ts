@@ -62,6 +62,18 @@ export function viewCount(docId: string): number {
   return viewsByDoc.get(docId)?.size ?? 0;
 }
 
+// The document id showing in `view`, or undefined when the view is not
+// registered. The reverse of the per-document view sets, used to resolve a
+// view's language for a request that has only the view in hand.
+export function docIdForView(view: EditorView): string | undefined {
+  for (const [docId, views] of viewsByDoc) {
+    if (views.has(view)) {
+      return docId;
+    }
+  }
+  return undefined;
+}
+
 // Every live editor view across all documents. Used to apply a global editor
 // setting change (e.g. word wrap) to every open editor at once.
 export function allViews(): EditorView[] {

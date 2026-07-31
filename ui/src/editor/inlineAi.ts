@@ -21,7 +21,8 @@ import {
 
 import { commands } from "../bindings";
 import { inlineAiAuto } from "./editorSettings";
-import { activeEditorDoc, activeEditorView } from "../services/editor";
+import { docIdForView } from "./viewSync";
+import { activeEditorView, documents } from "../services/editor";
 import { notifyError } from "../services/notifications";
 
 // How long the editor sits idle after a keystroke before auto-triggering a
@@ -121,6 +122,17 @@ function dismissInlineSuggestion(view: EditorView): boolean {
   return true;
 }
 
+// Whether a document change should schedule an auto completion: auto mode is on,
+// the change was real typing/deletion, and no suggestion is already showing.
+// Pure so the decision is unit-testable without a live editor.
+export function shouldAutoTrigger(
+  autoEnabled: boolean,
+  typed: boolean,
+  hasSuggestion: boolean,
+): boolean {
+  return autoEnabled && typed && !hasSuggestion;
+}
+
 // Auto-trigger plugin: when auto mode is on, a typing pause schedules a
 // completion for the editor being typed in, unless one is already showing.
 const autoTriggerPlugin = ViewPlugin.fromClass(
@@ -128,18 +140,16 @@ const autoTriggerPlugin = ViewPlugin.fromClass(
     private timer: number | undefined;
 
     update(update: ViewUpdate): void {
-      if (!update.docChanged || !inlineAiAuto()) {
+      if (!update.docChanged) {
         return;
       }
       // Only on actual typing/deletion, never a programmatic or mirrored change.
       const typed = update.transactions.some(
         (tr) => tr.isUserEvent("input") || tr.isUserEvent("delete"),
       );
-      if (!typed) {
-        return;
-      }
-      // Do not stack a request while a suggestion is already visible.
-      if (update.view.state.field(inlineSuggestionField, false)) {
+      const hasSuggestion =
+        update.view.state.field(inlineSuggestionField, false) !== null;
+      if (!shouldAutoTrigger(inlineAiAuto(), typed, hasSuggestion)) {
         return;
       }
       const { view } = update;
@@ -188,7 +198,11 @@ async function requestCompletion(view: EditorView): Promise<void> {
   const { doc } = view.state;
   const prefix = doc.sliceString(Math.max(0, head - MAX_PREFIX), head);
   const suffix = doc.sliceString(head, Math.min(doc.length, head + MAX_SUFFIX));
-  const language = activeEditorDoc()?.languageId ?? "plaintext";
+  // Resolve the language from *this* view's document (not the active one), so an
+  // auto-trigger in a background split still sends the right language.
+  const docId = docIdForView(view);
+  const language =
+    (docId ? documents.get(docId)?.languageId : undefined) ?? "plaintext";
 
   try {
     const text = await commands.aiComplete(prefix, suffix, language);

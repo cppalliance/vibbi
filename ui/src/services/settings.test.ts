@@ -70,6 +70,16 @@ describe("loadSettings validation", () => {
     expect(await loadSettings()).toEqual({ editorFontSize: 16 });
   });
 
+  it("keeps a boolean inlineAiAuto and drops a non-boolean one", async () => {
+    loadSettingsMock.mockResolvedValue(JSON.stringify({ inlineAiAuto: true }));
+    const { loadSettings } = await import("./settings");
+    expect(await loadSettings()).toEqual({ inlineAiAuto: true });
+
+    loadSettingsMock.mockResolvedValue(JSON.stringify({ inlineAiAuto: "on" }));
+    const settings = await import("./settings");
+    expect(await settings.loadSettings()).toEqual({});
+  });
+
   it("drops an unknown theme and a non-numeric zoom", async () => {
     loadSettingsMock.mockResolvedValue(
       JSON.stringify({ theme: "solarized", zoom: "big", extra: 1 }),
