@@ -19,5 +19,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts"]
+  "//": "vitest.config.ts is intentionally excluded: vitest bundles its own vite, whose Plugin type conflicts with vite-plugin-solid's (a version-duplication artifact). Vitest loads the config via esbuild at runtime, so tsc need not check it; vite.config.ts (single vite) stays type-checked.",
+  "include": ["vite.config.ts"]
 }
