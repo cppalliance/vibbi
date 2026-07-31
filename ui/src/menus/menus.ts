@@ -56,6 +56,8 @@ export const MENUS: readonly Menu[] = [
       { commandId: "editor.action.formatDocument" },
       { commandId: "editor.action.goToDefinition" },
       { commandId: "editor.action.findReferences" },
+      { separator: true },
+      { commandId: "editor.triggerInlineCompletion" },
     ],
   },
   {

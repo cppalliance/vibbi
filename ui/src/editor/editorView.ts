@@ -50,6 +50,7 @@ import { keywordCompletions } from "./completion";
 import type { EditorDocument } from "./documents";
 import { fontSizeField, wordWrapField } from "./editorSettings";
 import { gitGutter } from "./gitGutter";
+import { inlineAiExtension } from "./inlineAi";
 import { languageLabel } from "./language";
 import { languageExtension } from "./languageSupport";
 import { minimap } from "./minimap";
@@ -132,6 +133,8 @@ function baseExtensions(): Extension[] {
     wordWrapField(),
     // Editor font size, likewise compartmentalized so it can change at runtime.
     fontSizeField(),
+    // Inline AI ghost text (manual-trigger); Tab accepts, Escape dismisses.
+    inlineAiExtension(),
   ];
 }
 

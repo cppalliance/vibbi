@@ -17,6 +17,7 @@ import {
   resetFontSize,
   toggleWordWrap,
 } from "../editor/editorSettings";
+import { triggerInlineCompletion } from "../editor/inlineAi";
 import { openBrowserPanel } from "../services/browser";
 import { focusPart } from "../services/focusParts";
 import { newChatPanel } from "../services/chat";
@@ -270,6 +271,13 @@ export function registerBuiltinCommands(): void {
       title: "Reset Font Size",
       category: "Editor",
       run: () => resetFontSize(),
+    },
+    {
+      id: "editor.triggerInlineCompletion",
+      title: "Trigger Inline Completion",
+      category: "Editor",
+      keybinding: "Alt+\\",
+      run: () => void triggerInlineCompletion(),
     },
     {
       id: "view.toggleTheme",

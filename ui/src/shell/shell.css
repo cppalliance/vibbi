@@ -2057,6 +2057,12 @@ button.vibbi-breadcrumb-item:hover {
   cursor: nwse-resize;
 }
 
+/* Inline AI ghost text: dimmed, preserves newlines for multi-line suggestions. */
+.cm-ghost-text {
+  opacity: 0.45;
+  white-space: pre;
+}
+
 /* ---------------------------------------------------------------------------
    Accessibility
    --------------------------------------------------------------------------- */
