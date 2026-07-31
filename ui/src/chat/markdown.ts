@@ -31,6 +31,7 @@ import DOMPurify, { type Config } from "dompurify";
 import MarkdownIt from "markdown-it";
 
 import { ANYSPHERE_THEME_NAME, anyspherePalette, anysphereShikiTheme } from "./anysphereTheme";
+import { stripHtmlComments } from "./markdownComments";
 
 // Fenced-code info string (first word, lower-cased) to the canonical Shiki
 // language name we loaded. Anything unlisted falls back to plain, escaped text -
@@ -351,7 +352,9 @@ export async function renderMarkdownDocument(source: string): Promise<string> {
   } catch {
     // Highlighter unavailable: render plain, escaped code blocks.
   }
-  return sanitizeDocumentHtml(md.render(source ?? ""));
+  // Hide HTML comments (kept inside code fences) the way a Markdown renderer
+  // does; custom XML-like tags stay visible because raw HTML is off (escaped).
+  return sanitizeDocumentHtml(md.render(stripHtmlComments(source ?? "")));
 }
 
 // Highlights a SINGLE fenced block for the streaming path's fence-close upgrade,
