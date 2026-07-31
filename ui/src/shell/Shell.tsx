@@ -22,6 +22,7 @@ import { languageLabel } from "../editor/language";
 import { diagnosticCounts, problemsByFile } from "../editor/lsp/diagnostics";
 import { focusPanel, setSidebarTitle } from "../services/dock";
 import { activeCursor, activeEditorDoc } from "../services/editor";
+import { goToLine } from "../services/navigation";
 import { initSettings } from "../services/settings";
 import { initTheme } from "../services/theme";
 import { activeView, statusBarVisible, viewLabel } from "../services/workbench";
@@ -96,7 +97,19 @@ export default function Shell(): JSX.Element {
           {counts().warnings}
         </span>
         <span class="vibbi-statusbar-spacer" />
-        <span>
+        <span
+          class="vibbi-statusbar-item"
+          title="Go to Line/Column"
+          role="button"
+          tabindex="0"
+          onClick={() => void goToLine()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              void goToLine();
+            }
+          }}
+        >
           Ln {activeCursor().line}, Col {activeCursor().column}
         </span>
         <span>UTF-8</span>
