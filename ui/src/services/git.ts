@@ -38,6 +38,14 @@ export async function gitHeadFile(path: string): Promise<string | null> {
   }
 }
 
+// Stages all changes and commits them with `message` (commit-all). Rejects with
+// the backend's message (blank message, unset git identity, nothing to commit),
+// which the caller surfaces as a notification - errors are NOT swallowed here,
+// since the user needs to know a commit did not happen.
+export async function gitCommit(message: string): Promise<void> {
+  await commands.gitCommit(message);
+}
+
 // Lists the workspace's changed files for the Source Control view. Returns an
 // empty list outside Tauri, outside a repository, or on any failure, so the
 // view degrades to "no changes" rather than an error.

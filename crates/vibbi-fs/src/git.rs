@@ -86,6 +86,23 @@ pub enum GitError {
     /// A libgit2 operation failed.
     #[error("git diff failed: {0}")]
     Git(String),
+
+    /// A commit was attempted with a blank message.
+    #[error("commit message is empty")]
+    EmptyMessage,
+
+    /// A commit was attempted with no staged changes.
+    #[error("nothing to commit")]
+    NothingToCommit,
+
+    /// The committer identity is not configured (git user.name / user.email).
+    #[error("git identity not set: {0}")]
+    Signature(String),
+
+    /// The repository is mid-merge/rebase/cherry-pick; committing here would
+    /// drop that state, so it is refused (finish it from the command line).
+    #[error("repository has an operation in progress; commit from the command line")]
+    RepositoryBusy,
 }
 
 impl From<git2::Error> for GitError {
@@ -152,6 +169,88 @@ pub fn diff_against_head(path: &Path, buffer: &str) -> Result<Vec<GitLineChange>
         changes.push(classify_hunk(&hunk));
     }
     Ok(changes)
+}
+
+/// Stages the changes UNDER `root` in its repository and commits them with
+/// `message`, using the configured git identity. This is a "commit all" for the
+/// opened folder: tracked modifications, deletions, and new (non-ignored) files
+/// beneath `root` are staged, then committed onto HEAD.
+///
+/// Staging is scoped to `root`'s subtree (a pathspec relative to the repo work
+/// tree), so what is committed matches what the Source Control view shows for
+/// that root - a subdirectory root never sweeps in unseen changes elsewhere in
+/// the repository.
+///
+/// # Errors
+/// Returns [`GitError::EmptyMessage`] for a blank message,
+/// [`GitError::NotARepository`] when `root` is not in a work tree,
+/// [`GitError::RepositoryBusy`] during a merge/rebase/etc.,
+/// [`GitError::Signature`] when the committer identity is unset,
+/// [`GitError::NothingToCommit`] when staging produced no change, or
+/// [`GitError::Git`] for any other libgit2 failure.
+pub fn commit(root: &Path, message: &str) -> Result<(), GitError> {
+    if message.trim().is_empty() {
+        return Err(GitError::EmptyMessage);
+    }
+    let repo = Repository::discover(root).map_err(|_| GitError::NotARepository)?;
+    // Refuse to commit mid-operation: a plain single-parent commit here would
+    // discard a merge's MERGE_HEAD (and similar), corrupting that state.
+    if repo.state() != git2::RepositoryState::Clean {
+        return Err(GitError::RepositoryBusy);
+    }
+
+    // Stage everything UNDER the root: add_all picks up new and modified
+    // (non-ignored) files; update_all restages tracked files including staging
+    // their deletions. The pathspec scopes both to the root's subtree.
+    let pathspec = root_pathspec(&repo, root)?;
+    let mut index = repo.index()?;
+    index.add_all([pathspec.as_str()].iter(), git2::IndexAddOption::DEFAULT, None)?;
+    index.update_all([pathspec.as_str()].iter(), None)?;
+    index.write()?;
+
+    let tree_oid = index.write_tree()?;
+    let tree = repo.find_tree(tree_oid)?;
+    let signature = repo
+        .signature()
+        .map_err(|err| GitError::Signature(err.message().to_owned()))?;
+
+    // The parent is the current HEAD commit, or none on an unborn branch (the
+    // very first commit in a fresh repository).
+    let parent = match repo.head() {
+        Ok(head) => Some(head.peel_to_commit()?),
+        Err(_) => None,
+    };
+    // Refuse an empty commit: if the staged tree equals the parent's tree,
+    // nothing changed.
+    if let Some(parent_commit) = &parent {
+        if parent_commit.tree_id() == tree_oid {
+            return Err(GitError::NothingToCommit);
+        }
+    }
+    let parents: Vec<&git2::Commit> = parent.iter().collect();
+    repo.commit(Some("HEAD"), &signature, &signature, message, &tree, &parents)?;
+    Ok(())
+}
+
+/// The git pathspec that scopes staging to `root`'s subtree within its
+/// repository: the root's path relative to the work tree (forward-slash), or
+/// `"*"` when the root IS the work-tree top (whole repo) or cannot be located
+/// under it.
+fn root_pathspec(repo: &Repository, root: &Path) -> Result<String, GitError> {
+    let Some(workdir) = repo.workdir() else {
+        return Ok("*".to_owned());
+    };
+    let workdir_canon = workdir.canonicalize().map_err(|e| GitError::Git(e.to_string()))?;
+    let root_canon = root.canonicalize().map_err(|e| GitError::Git(e.to_string()))?;
+    let Ok(rel) = root_canon.strip_prefix(&workdir_canon) else {
+        return Ok("*".to_owned());
+    };
+    let spec = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
+    Ok(if spec.is_empty() { "*".to_owned() } else { spec })
 }
 
 /// Returns the committed (HEAD) contents of the file at `path`, or `None` when
@@ -435,6 +534,90 @@ mod tests {
         assert!(head_file(&dir.path().join("new.txt"))
             .expect("head new")
             .is_none());
+    }
+
+    /// Sets a committer identity on the repo at `dir` so `repo.signature()`
+    /// (and thus `commit`) works without a global git config.
+    fn set_identity(dir: &Path) {
+        let repo = Repository::open(dir).expect("open repo");
+        let mut config = repo.config().expect("config");
+        config.set_str("user.name", "Test").expect("set name");
+        config.set_str("user.email", "test@example.com").expect("set email");
+    }
+
+    #[test]
+    fn commit_stages_changes_advances_head_and_refuses_empty_and_no_op() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        init_repo_with_file(dir.path(), "a.txt", "one\n");
+        set_identity(dir.path());
+        let repo = Repository::open(dir.path()).expect("open");
+        let first = repo.head().expect("head").peel_to_commit().expect("commit");
+
+        // A blank message is refused before anything is staged.
+        assert!(matches!(
+            commit(dir.path(), "   ").expect_err("blank message"),
+            GitError::EmptyMessage
+        ));
+
+        // Delete a tracked file and add a new one, then commit.
+        std::fs::remove_file(dir.path().join("a.txt")).expect("delete");
+        std::fs::write(dir.path().join("b.txt"), "new\n").expect("new file");
+        commit(dir.path(), "second commit").expect("commit");
+
+        // The working tree is clean afterwards.
+        assert!(status(&[dir.path().to_path_buf()])
+            .expect("status")
+            .is_empty());
+
+        // HEAD advanced: new commit, parent is the first, message matches, and
+        // the tree reflects the delete (no a.txt) plus the add (b.txt).
+        let head = repo.head().expect("head").peel_to_commit().expect("commit");
+        assert_ne!(head.id(), first.id());
+        assert_eq!(head.parent(0).expect("parent").id(), first.id());
+        assert_eq!(head.message(), Some("second commit"));
+        let tree = head.tree().expect("tree");
+        assert!(tree.get_path(Path::new("b.txt")).is_ok());
+        assert!(tree.get_path(Path::new("a.txt")).is_err());
+
+        // A follow-up commit with no changes is refused.
+        assert!(matches!(
+            commit(dir.path(), "nothing").expect_err("no changes"),
+            GitError::NothingToCommit
+        ));
+    }
+
+    #[test]
+    fn commit_is_scoped_to_the_root_subtree() {
+        // A repo with two subdirectories, each with a committed file.
+        let dir = tempfile::tempdir().expect("temp dir");
+        let repo = Repository::init(dir.path()).expect("init");
+        for rel in ["sub_a/x.txt", "sub_b/y.txt"] {
+            let path = dir.path().join(rel);
+            std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+            std::fs::write(&path, "orig\n").expect("write");
+        }
+        let mut index = repo.index().expect("index");
+        index
+            .add_all(["*"].iter(), git2::IndexAddOption::DEFAULT, None)
+            .expect("add");
+        index.write().expect("write index");
+        let tree_id = index.write_tree().expect("tree");
+        let tree = repo.find_tree(tree_id).expect("find tree");
+        let sig = git2::Signature::now("Test", "test@example.com").expect("sig");
+        repo.commit(Some("HEAD"), &sig, &sig, "init", &tree, &[])
+            .expect("commit");
+        set_identity(dir.path());
+
+        // Modify a file in each subtree, then commit only sub_a.
+        std::fs::write(dir.path().join("sub_a/x.txt"), "changed\n").expect("mod a");
+        std::fs::write(dir.path().join("sub_b/y.txt"), "changed\n").expect("mod b");
+        commit(&dir.path().join("sub_a"), "commit a only").expect("commit");
+
+        // sub_b's change is untouched: it still shows as modified.
+        let changes = status(&[dir.path().to_path_buf()]).expect("status");
+        assert_eq!(changes.len(), 1);
+        assert!(changes[0].path.replace('\\', "/").ends_with("sub_b/y.txt"));
+        assert_eq!(changes[0].status, GitFileStatus::Modified);
     }
 
     #[test]

@@ -25,6 +25,7 @@ fn main() {
             "git_diff",
             "git_status",
             "git_head_file",
+            "git_commit",
             "browser_create",
             "browser_destroy",
             "browser_navigate",

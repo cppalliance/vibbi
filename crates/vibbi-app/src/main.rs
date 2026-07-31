@@ -411,6 +411,50 @@ fn git_diff(
     }
 }
 
+/// Stages the changes under each open workspace root and commits them with
+/// `message` (a "commit all" scoped to what the Source Control view shows).
+///
+/// Every root is committed in its own repository, so a multi-repo or multi-root
+/// workspace commits everything listed rather than only the first repo; a root
+/// with no changes is skipped. Fails only if nothing anywhere had changes.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, no folder is open, nothing
+/// had changes to commit, or a commit fails (blank message, unset git identity,
+/// a repository mid-operation, or a libgit2 error).
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the message argument to an owned String"
+)]
+fn git_commit(state: State<'_, AppState>, message: String) -> Result<(), String> {
+    let roots = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.root_paths()
+    };
+    if roots.is_empty() {
+        return Err("no folder is open".to_owned());
+    }
+    let mut committed = false;
+    for root in &roots {
+        match vibbi_fs::git::commit(root, &message) {
+            Ok(()) => committed = true,
+            // A root with no changes (or not a repo) is skipped; other failures
+            // stop the whole commit and are reported.
+            Err(
+                vibbi_fs::git::GitError::NothingToCommit | vibbi_fs::git::GitError::NotARepository,
+            ) => {}
+            Err(err) => return Err(err.to_string()),
+        }
+    }
+    if committed {
+        Ok(())
+    } else {
+        Err(vibbi_fs::git::GitError::NothingToCommit.to_string())
+    }
+}
+
 /// Returns the committed (HEAD) contents of the file at `path` for the Source
 /// Control diff view, or `None` when it is untracked or not in a repository.
 ///
@@ -546,6 +590,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             git_diff,
             git_status,
             git_head_file,
+            git_commit,
             browser::browser_create,
             browser::browser_destroy,
             browser::browser_navigate,
@@ -686,7 +731,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 43] = [
+    const ALL_COMMANDS: [&str; 44] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -706,6 +751,7 @@ mod tests {
         "git_diff",
         "git_status",
         "git_head_file",
+        "git_commit",
         "browser_create",
         "browser_destroy",
         "browser_navigate",

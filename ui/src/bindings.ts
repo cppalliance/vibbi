@@ -208,6 +208,20 @@ export const commands = {
 	 */
 	gitHeadFile: (path: string) => __TAURI_INVOKE<string | null>("git_head_file", { path }),
 	/**
+	 *  Stages the changes under each open workspace root and commits them with
+	 *  `message` (a "commit all" scoped to what the Source Control view shows).
+	 * 
+	 *  Every root is committed in its own repository, so a multi-repo or multi-root
+	 *  workspace commits everything listed rather than only the first repo; a root
+	 *  with no changes is skipped. Fails only if nothing anywhere had changes.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, no folder is open, nothing
+	 *  had changes to commit, or a commit fails (blank message, unset git identity,
+	 *  a repository mid-operation, or a libgit2 error).
+	 */
+	gitCommit: (message: string) => __TAURI_INVOKE<null>("git_commit", { message }),
+	/**
 	 *  Creates the native browser webview for `panel_id` over `rect`, loading the
 	 *  resolved `url`, and registers its session.
 	 * 

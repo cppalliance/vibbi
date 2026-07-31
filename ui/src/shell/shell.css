@@ -964,6 +964,50 @@ body,
   padding: 4px 0;
 }
 
+/* Commit box at the top of the Source Control view */
+.vibbi-scm-commit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px 10px;
+  border-bottom: 1px solid var(--vibbi-border);
+}
+
+.vibbi-scm-message {
+  resize: vertical;
+  min-height: 2.4em;
+  padding: 6px 8px;
+  background: var(--vibbi-input-bg);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--vibbi-radius);
+  color: var(--vibbi-fg);
+  font: inherit;
+  outline: none;
+}
+
+.vibbi-scm-message:focus {
+  border-color: var(--vibbi-focus);
+}
+
+.vibbi-scm-commit-btn {
+  padding: 5px 10px;
+  background: var(--vibbi-accent);
+  border: 1px solid var(--vibbi-accent);
+  border-radius: var(--vibbi-radius);
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.vibbi-scm-commit-btn:hover:not(:disabled) {
+  background: var(--vibbi-accent-hover);
+}
+
+.vibbi-scm-commit-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .vibbi-scm-empty {
   padding: 8px 12px;
   color: var(--vibbi-fg-dim);

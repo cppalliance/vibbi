@@ -14,7 +14,8 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 import { openDiffPanel } from "../services/diff";
 import { openFile } from "../services/editor";
 import { onFsChange, roots } from "../services/fs";
-import { gitStatus, type GitStatusEntry } from "../services/git";
+import { gitCommit, gitStatus, type GitStatusEntry } from "../services/git";
+import { notifyError, notifyInfo } from "../services/notifications";
 import { basename } from "../services/path";
 import { displayPath } from "../services/quickOpenFiles";
 import { statusBadge } from "./status";
@@ -73,6 +74,30 @@ function ChangeRow(props: { entry: GitStatusEntry }): JSX.Element {
 }
 
 export default function SourceControl(): JSX.Element {
+  const [message, setMessage] = createSignal("");
+  const [committing, setCommitting] = createSignal(false);
+
+  // Commits all changes with the typed message (commit-all). On success the
+  // message clears and the list refreshes; a failure (blank message, unset git
+  // identity, nothing to commit) is surfaced as its backend message.
+  const commit = async (): Promise<void> => {
+    const text = message().trim();
+    if (text === "" || committing()) {
+      return;
+    }
+    setCommitting(true);
+    try {
+      await gitCommit(text);
+      setMessage("");
+      notifyInfo("Committed changes");
+      await refresh();
+    } catch (err) {
+      notifyError(typeof err === "string" ? err : "Commit failed");
+    } finally {
+      setCommitting(false);
+    }
+  };
+
   onMount(() => {
     void refresh();
 
@@ -101,6 +126,29 @@ export default function SourceControl(): JSX.Element {
 
   return (
     <div class="vibbi-scm">
+      <div class="vibbi-scm-commit">
+        <textarea
+          class="vibbi-scm-message"
+          rows={2}
+          placeholder="Message (Ctrl+Enter to commit all)"
+          value={message()}
+          onInput={(event) => setMessage(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+              event.preventDefault();
+              void commit();
+            }
+          }}
+        />
+        <button
+          type="button"
+          class="vibbi-scm-commit-btn"
+          disabled={message().trim() === "" || committing()}
+          onClick={() => void commit()}
+        >
+          Commit All
+        </button>
+      </div>
       <Show
         when={changes().length > 0}
         fallback={<div class="vibbi-scm-empty">No changes.</div>}
