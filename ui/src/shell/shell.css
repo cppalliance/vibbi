@@ -1327,6 +1327,85 @@ button.vibbi-breadcrumb-item:hover {
   font-size: 12px;
 }
 
+/* Settings panel: a simple preferences form in an editor tab */
+.vibbi-settings {
+  height: 100%;
+  overflow: auto;
+  padding: 20px 28px;
+  max-width: 720px;
+}
+
+.vibbi-settings-title {
+  margin: 0 0 16px;
+  font-size: 1.5em;
+  font-weight: 600;
+  color: var(--vibbi-fg-strong);
+}
+
+.vibbi-settings-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--vibbi-border);
+}
+
+.vibbi-settings-label {
+  display: block;
+  min-width: 0;
+}
+
+.vibbi-settings-name {
+  color: var(--vibbi-fg-strong);
+  font-weight: 600;
+}
+
+.vibbi-settings-desc {
+  margin-top: 2px;
+  color: var(--vibbi-fg-dim);
+  font-size: 12px;
+}
+
+.vibbi-settings-select {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  background: var(--vibbi-input-bg);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--vibbi-radius);
+  color: var(--vibbi-fg);
+  font: inherit;
+}
+
+.vibbi-settings-checkbox {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.vibbi-settings-zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vibbi-settings-zoom button {
+  display: flex;
+  align-items: center;
+  padding: 3px 8px;
+  background: var(--vibbi-input-bg);
+  border: 1px solid var(--vibbi-border);
+  border-radius: var(--vibbi-radius);
+  color: var(--vibbi-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.vibbi-settings-zoom button:hover {
+  background: var(--vibbi-selected);
+}
+
 /* Problems panel: aggregated LSP diagnostics grouped by file */
 .vibbi-problems {
   height: 100%;

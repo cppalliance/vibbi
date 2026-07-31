@@ -22,6 +22,7 @@ export const KEYBINDINGS: readonly Keybinding[] = [
   { chord: "Ctrl+P", command: "workbench.quickOpen" },
   { chord: "Ctrl+Shift+F", command: "edit.findInFiles" },
   { chord: "Ctrl+B", command: "view.toggleSideBar" },
+  { chord: "Ctrl+,", command: "preferences.open" },
   { chord: "Ctrl+Shift+B", command: "browser.open" },
   { chord: "Ctrl+N", command: "file.new" },
   { chord: "Ctrl+S", command: "file.save" },
@@ -43,6 +44,7 @@ export const KEYBINDINGS: readonly Keybinding[] = [
 const CODE_TOKENS: Readonly<Record<string, string>> = {
   Backquote: "`",
   Backslash: "\\",
+  Comma: ",",
   Equal: "=",
   Minus: "-",
   NumpadAdd: "=",

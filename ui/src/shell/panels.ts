@@ -24,6 +24,7 @@ import {
 import { MarkdownPreview } from "../editor/markdownPreview";
 import { StickyScroll } from "../editor/stickyScroll";
 import Problems from "../problems/Problems";
+import SettingsPanel from "../settings/SettingsPanel";
 import SideBar from "./SideBar";
 import { SolidPanel } from "./SolidPanel";
 import {
@@ -440,6 +441,9 @@ export function createComponent(options: { name: string }): IContentRenderer {
   }
   if (options.name === "problems") {
     return new SolidPanel(Problems);
+  }
+  if (options.name === "settings") {
+    return new SolidPanel(SettingsPanel);
   }
   if (options.name === "browser") {
     return new LazyPanel(() =>

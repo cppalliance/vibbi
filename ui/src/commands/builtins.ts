@@ -31,6 +31,7 @@ import {
   splitTerminalPanel,
 } from "../services/terminal";
 import { showQuickPick } from "../services/quickOpen";
+import { openSettingsPanel } from "../services/settingsPanel";
 import { toggleTheme } from "../services/theme";
 import { resetZoom, zoomIn, zoomOut } from "../services/zoom";
 import { showView, toggleSideBar } from "../services/workbench";
@@ -127,6 +128,13 @@ export function registerBuiltinCommands(): void {
       run: () => {
         void addFolder();
       },
+    },
+    {
+      id: "preferences.open",
+      title: "Open Settings",
+      category: "Preferences",
+      keybinding: "Ctrl+,",
+      run: () => openSettingsPanel(),
     },
     {
       id: "edit.findInFiles",

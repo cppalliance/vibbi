@@ -49,6 +49,13 @@ export function toggleTheme(): void {
   void updateSettings({ theme: next });
 }
 
+// Sets the theme to a specific value, applies it, and persists it - the Settings
+// panel's theme picker (as opposed to `toggleTheme`'s flip).
+export function chooseTheme(next: Theme): void {
+  setTheme(next);
+  void updateSettings({ theme: next });
+}
+
 // Loads the persisted theme (falling back to the default) and applies it. Call
 // once at startup, before the shell paints, so there is no flash of the wrong
 // theme.
