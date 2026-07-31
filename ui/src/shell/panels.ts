@@ -27,6 +27,7 @@ import SideBar from "./SideBar";
 import { SolidPanel } from "./SolidPanel";
 import {
   documents,
+  noteActiveEditorEdited,
   registerEditorView,
   resolvePanelDocument,
   revealEditorPosition,
@@ -123,8 +124,10 @@ class EditorPanel implements IContentRenderer {
         panelApi.setTitle(tabTitle(doc.id));
         // Recompute the git gutter after edits settle.
         this.scheduleGitRefresh();
-        // Symbols may have moved/changed; re-query them (debounced).
+        // Symbols may have moved/changed; re-query them (debounced) for the
+        // breadcrumbs and notify the Outline view to refresh too.
         this.scheduleSymbolRefresh();
+        noteActiveEditorEdited();
       },
       onCursorChange: (line, character) => {
         this.cursorLine = line;

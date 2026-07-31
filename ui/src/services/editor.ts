@@ -34,6 +34,19 @@ const [activeEditorDoc, setActiveEditorDoc] = createSignal<EditorDocument | null
 );
 export { activeEditorDoc };
 
+// Bumped whenever the active editor's content changes, so views derived from the
+// active document's symbols (the Outline) can re-query. Consumers coalesce the
+// bursts; this is just an edit "tick".
+const [activeEditorEdited, setActiveEditorEdited] = createSignal(0);
+export { activeEditorEdited };
+
+// Signals that the active editor's content changed (called from the panel's
+// change handler). Only the focused editor receives input, so this always refers
+// to the active document.
+export function noteActiveEditorEdited(): void {
+  setActiveEditorEdited((tick) => tick + 1);
+}
+
 // Scrolls the mounted view of `docId` to a 1-based (`line`, `column`). Public
 // entry for the Outline's click-to-jump; a no-op when no view is mounted.
 export function revealEditorPosition(

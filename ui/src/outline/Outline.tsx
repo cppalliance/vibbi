@@ -4,12 +4,16 @@
 // tree follows the focused editor via the `activeEditorDoc` signal; it is
 // re-queried when the active document changes (a document edited in place
 // refreshes on the next activation - live-on-edit is a later refinement).
-import { createEffect, createSignal, For, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 
 import { lspLanguageFor } from "../editor/lsp/languages";
 import { type OutlineSymbol, symbolKindIcon } from "../editor/lsp/outline";
 import { documentSymbols } from "../editor/lsp/client";
-import { activeEditorDoc, revealEditorPosition } from "../services/editor";
+import {
+  activeEditorDoc,
+  activeEditorEdited,
+  revealEditorPosition,
+} from "../services/editor";
 
 // What the view is currently showing, so the empty state can explain itself.
 type OutlineStatus = "none" | "unsupported" | "loading" | "empty" | "ready";
@@ -18,12 +22,22 @@ export default function Outline(): JSX.Element {
   const [symbols, setSymbols] = createSignal<readonly OutlineSymbol[]>([]);
   const [status, setStatus] = createSignal<OutlineStatus>("none");
   // Guards against a slow response for a document the user already switched away
-  // from painting over the newer one.
+  // from painting over the newer one; a debounce timer coalesces edit bursts.
   let queryToken = 0;
+  let queryTimer: number | undefined;
+  // The document last queried, so an edit (same doc) refreshes in place without
+  // the "Loading..." flicker a document switch shows.
+  let lastDocId: string | null = null;
 
   createEffect(() => {
     const doc = activeEditorDoc();
+    // Re-run on edits to the active document so the tree stays current.
+    activeEditorEdited();
     const current = ++queryToken;
+    window.clearTimeout(queryTimer);
+    const docChanged = (doc?.id ?? null) !== lastDocId;
+    lastDocId = doc?.id ?? null;
+
     if (!doc) {
       setSymbols([]);
       setStatus("none");
@@ -35,15 +49,27 @@ export default function Outline(): JSX.Element {
       setStatus("unsupported");
       return;
     }
-    setStatus("loading");
-    void documentSymbols(doc).then((next) => {
-      if (current !== queryToken) {
-        return;
-      }
-      setSymbols(next);
-      setStatus(next.length === 0 ? "empty" : "ready");
-    });
+    // A switch shows Loading immediately and queries now; an in-place edit keeps
+    // the current tree visible and re-queries after a short debounce.
+    if (docChanged) {
+      setSymbols([]);
+      setStatus("loading");
+    }
+    queryTimer = window.setTimeout(
+      () => {
+        void documentSymbols(doc).then((next) => {
+          if (current !== queryToken) {
+            return;
+          }
+          setSymbols(next);
+          setStatus(next.length === 0 ? "empty" : "ready");
+        });
+      },
+      docChanged ? 0 : 300,
+    );
   });
+
+  onCleanup(() => window.clearTimeout(queryTimer));
 
   const jumpTo = (symbol: OutlineSymbol): void => {
     const doc = activeEditorDoc();
