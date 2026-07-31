@@ -60,9 +60,13 @@ import { mirrorDocChange } from "./viewSync";
 
 // Options for creating a view. `onChange` is called with the new full text
 // whenever the document changes, so the caller can keep its model in step;
-// omit it for a read-only-ish scratch view.
+// omit it for a read-only-ish scratch view. `lspExtension`, when present,
+// connects the view to a language server (completion, hover, diagnostics, go-to-
+// definition); it replaces the built-in keyword/snippet autocomplete, since the
+// server is the better completion source for that document.
 export interface CreateEditorViewOptions {
   readonly onChange?: (content: string) => void;
+  readonly lspExtension?: Extension;
 }
 
 // The editor's baseline extensions, matching a code editor's expected chrome:
@@ -138,19 +142,27 @@ export function createEditorView(
     extensions.push(language);
   }
 
-  // Autocomplete draws from two sources: the language keyword/word completions
-  // and the language's code snippets (empty for languages without a set). Both
-  // are merged and filtered by CodeMirror against the token under the cursor.
-  const snippets = languageSnippets(doc.languageId);
-  const completionSources: CompletionSource[] = [
-    keywordCompletions(doc.languageId),
-  ];
-  if (snippets.length > 0) {
-    completionSources.push(completeFromList(snippets));
-  }
-  extensions.push(autocompletion({ override: completionSources }));
+  const { onChange, lspExtension } = options;
 
-  const { onChange } = options;
+  if (lspExtension) {
+    // A language server owns this document's completions (via `languageData`),
+    // hover, diagnostics, and jumps. Our `override` autocomplete would suppress
+    // the server's source, so we defer to the LSP extension entirely here.
+    extensions.push(lspExtension);
+  } else {
+    // Autocomplete draws from two sources: the language keyword/word completions
+    // and the language's code snippets (empty for languages without a set). Both
+    // are merged and filtered by CodeMirror against the token under the cursor.
+    const snippets = languageSnippets(doc.languageId);
+    const completionSources: CompletionSource[] = [
+      keywordCompletions(doc.languageId),
+    ];
+    if (snippets.length > 0) {
+      completionSources.push(completeFromList(snippets));
+    }
+    extensions.push(autocompletion({ override: completionSources }));
+  }
+
   extensions.push(
     EditorView.updateListener.of((update) => {
       if (!update.docChanged) {

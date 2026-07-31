@@ -9,10 +9,13 @@ import type {
 } from "dockview-core";
 import type { EditorView } from "@codemirror/view";
 
+import type { Extension } from "@codemirror/state";
+
 import { refreshBlame } from "../editor/blame";
 import { createEditorView } from "../editor/editorView";
 import { refreshGitGutter } from "../editor/gitGutter";
 import { DEFAULT_LANGUAGE, type LanguageId } from "../editor/language";
+import { editorLspExtension } from "../editor/lsp/client";
 import { MarkdownPreview } from "../editor/markdownPreview";
 import SideBar from "./SideBar";
 import { SolidPanel } from "./SolidPanel";
@@ -81,6 +84,14 @@ class EditorPanel implements IContentRenderer {
     const panelApi = params.api;
     this.docId = doc.id;
     this.path = doc.path;
+    // Connect a file-backed Rust/TypeScript/JavaScript document to its language
+    // server. Guarded so a failed LSP setup never blocks opening the file.
+    let lspExtension: Extension | undefined;
+    try {
+      lspExtension = editorLspExtension(doc) ?? undefined;
+    } catch (error) {
+      console.error("vibbi: failed to set up language server for editor", error);
+    }
     this.view = createEditorView(this.root, doc, {
       onChange: (content) => {
         documents.updateContent(doc.id, content);
@@ -89,6 +100,7 @@ class EditorPanel implements IContentRenderer {
         // Recompute the git gutter after edits settle.
         this.scheduleGitRefresh();
       },
+      ...(lspExtension ? { lspExtension } : {}),
     });
     // Publish the live view so a search result can scroll it into position.
     registerEditorView(doc.id, this.view);
