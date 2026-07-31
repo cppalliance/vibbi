@@ -70,7 +70,8 @@ describe("commandForChord", () => {
   it("resolves a bound chord and rejects an unbound one", () => {
     expect(commandForChord("Ctrl+P")).toBe("workbench.quickOpen");
     expect(commandForChord("Ctrl+Shift+P")).toBe("workbench.showCommands");
-    expect(commandForChord("Ctrl+J")).toBeUndefined();
+    // A chord with no binding resolves to undefined.
+    expect(commandForChord("Ctrl+Q")).toBeUndefined();
   });
 });
 
