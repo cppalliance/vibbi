@@ -60,9 +60,15 @@ function readSymbolPosition(
   return null;
 }
 
+// The deepest symbol nesting kept. Real symbol trees are shallow; this only
+// bounds recursion against a pathologically deep response crossing the process
+// boundary, so a bad server cannot overflow the stack. Symbols past this depth
+// are dropped (their ancestors still render).
+const MAX_SYMBOL_DEPTH = 64;
+
 // Normalizes one raw symbol (either shape) into an `OutlineSymbol`, or null when
-// it lacks a name or a usable position.
-function normalizeSymbol(item: unknown): OutlineSymbol | null {
+// it lacks a name or a usable position. `depth` bounds the child recursion.
+function normalizeSymbol(item: unknown, depth: number): OutlineSymbol | null {
   if (typeof item !== "object" || item === null) {
     return null;
   }
@@ -83,25 +89,32 @@ function normalizeSymbol(item: unknown): OutlineSymbol | null {
     kind,
     line: position.line,
     character: position.character,
-    children: normalizeDocumentSymbols(record["children"]),
+    children:
+      depth < MAX_SYMBOL_DEPTH ? normalizeAtDepth(record["children"], depth + 1) : [],
   };
 }
 
-// Normalizes a `textDocument/documentSymbol` response (of either shape) into the
-// outline tree. A non-array (including the `null` a server sends when it has no
-// symbols) yields an empty tree.
-export function normalizeDocumentSymbols(result: unknown): OutlineSymbol[] {
+// Normalizes a list of raw symbols at a given nesting `depth`.
+function normalizeAtDepth(result: unknown, depth: number): OutlineSymbol[] {
   if (!Array.isArray(result)) {
     return [];
   }
   const symbols: OutlineSymbol[] = [];
   for (const item of result) {
-    const symbol = normalizeSymbol(item);
+    const symbol = normalizeSymbol(item, depth);
     if (symbol) {
       symbols.push(symbol);
     }
   }
   return symbols;
+}
+
+// Normalizes a `textDocument/documentSymbol` response (of either shape) into the
+// outline tree. A non-array (including the `null` a server sends when it has no
+// symbols) yields an empty tree. Recursion is depth-bounded (see
+// `MAX_SYMBOL_DEPTH`) so a pathologically deep response cannot overflow.
+export function normalizeDocumentSymbols(result: unknown): OutlineSymbol[] {
+  return normalizeAtDepth(result, 0);
 }
 
 // LSP `SymbolKind` (1-based) to the Codicon symbol glyph class VS Code/Cursor
