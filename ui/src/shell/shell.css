@@ -873,6 +873,19 @@ body,
   line-height: 1.6;
 }
 
+/* Images scale down to the pane width (never up past their natural size) so a
+   large screenshot fits instead of forcing a horizontal scrollbar. */
+.vibbi-markdown-preview img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Fenced code scrolls within its own block rather than widening the document. */
+.vibbi-markdown-preview pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .vibbi-markdown-preview h1,
 .vibbi-markdown-preview h2,
 .vibbi-markdown-preview h3,
