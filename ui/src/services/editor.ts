@@ -77,6 +77,14 @@ function cursorOfView(docId: string): { line: number; column: number } | null {
   return { line: line.number, column: head - line.from + 1 };
 }
 
+// The live CodeMirror view of the active editor, or null when nothing is open
+// (or its view is not mounted). Lets command handlers run editor actions - the
+// LSP rename/format/jump commands - against the focused editor.
+export function activeEditorView(): EditorView | null {
+  const doc = activeEditorDoc();
+  return doc ? (viewForDoc(doc.id) ?? null) : null;
+}
+
 // Scrolls the mounted view of `docId` to a 1-based (`line`, `column`). Public
 // entry for the Outline's click-to-jump; a no-op when no view is mounted.
 export function revealEditorPosition(

@@ -5,6 +5,12 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { commands as ipc } from "../bindings";
+import {
+  findReferencesAction,
+  formatDocumentAction,
+  goToDefinitionAction,
+  renameSymbolAction,
+} from "../editor/lsp/actions";
 import { openBrowserPanel } from "../services/browser";
 import { newChatPanel } from "../services/chat";
 import { notifyInfo } from "../services/notifications";
@@ -127,6 +133,50 @@ export function registerBuiltinCommands(): void {
       category: "Edit",
       keybinding: "Ctrl+Shift+F",
       run: () => showView("search"),
+    },
+    {
+      id: "editor.action.rename",
+      title: "Rename Symbol",
+      category: "Editor",
+      keybinding: "F2",
+      run: () => {
+        if (!renameSymbolAction()) {
+          notifyInfo("No language server for the active editor");
+        }
+      },
+    },
+    {
+      id: "editor.action.formatDocument",
+      title: "Format Document",
+      category: "Editor",
+      keybinding: "Shift+Alt+F",
+      run: () => {
+        if (!formatDocumentAction()) {
+          notifyInfo("No language server for the active editor");
+        }
+      },
+    },
+    {
+      id: "editor.action.goToDefinition",
+      title: "Go to Definition",
+      category: "Editor",
+      keybinding: "F12",
+      run: () => {
+        if (!goToDefinitionAction()) {
+          notifyInfo("No language server for the active editor");
+        }
+      },
+    },
+    {
+      id: "editor.action.findReferences",
+      title: "Find All References",
+      category: "Editor",
+      keybinding: "Shift+F12",
+      run: () => {
+        if (!findReferencesAction()) {
+          notifyInfo("No language server for the active editor");
+        }
+      },
     },
     {
       id: "view.toggleSideBar",

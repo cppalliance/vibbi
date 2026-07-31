@@ -47,7 +47,14 @@ export const MENUS: readonly Menu[] = [
   {
     label: "Edit",
     mnemonic: "E",
-    items: [{ commandId: "edit.findInFiles" }],
+    items: [
+      { commandId: "edit.findInFiles" },
+      { separator: true },
+      { commandId: "editor.action.rename" },
+      { commandId: "editor.action.formatDocument" },
+      { commandId: "editor.action.goToDefinition" },
+      { commandId: "editor.action.findReferences" },
+    ],
   },
   {
     label: "View",
