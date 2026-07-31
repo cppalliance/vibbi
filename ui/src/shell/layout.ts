@@ -16,6 +16,22 @@ export async function saveLayout(layout: SerializedDockview): Promise<void> {
   }
 }
 
+// Upgrades a persisted layout whose panel was saved with the generic
+// "placeholder" component for a slot that now has a real renderer. `fromJSON`
+// restores components verbatim, so without this a returning user keeps the old
+// placeholder forever. Currently only the Problems panel (id "problems"), which
+// shipped as a placeholder before the diagnostics panel existed. Mutates and
+// returns `layout` (a freshly parsed object owned by the caller).
+export function migrateLayoutComponents(
+  layout: SerializedDockview,
+): SerializedDockview {
+  const problems = layout.panels["problems"];
+  if (problems && problems.contentComponent === "placeholder") {
+    problems.contentComponent = "problems";
+  }
+  return layout;
+}
+
 // A lightweight shape guard for a persisted Dockview layout. The full type is
 // large, so this only confirms the one field `fromJSON` requires (a `grid`
 // object); anything else degrades to the default layout rather than feeding

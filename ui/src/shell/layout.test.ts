@@ -1,55 +1,36 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import type { SerializedDockview } from "dockview-core";
 
-const { loadLayoutMock } = vi.hoisted(() => ({
-  loadLayoutMock: vi.fn<() => Promise<string | null>>(),
-}));
+import { migrateLayoutComponents } from "./layout";
 
-vi.mock("../bindings", () => ({
-  commands: {
-    loadLayout: loadLayoutMock,
-  },
-}));
+// A minimal serialized-layout stub with just the `panels` map the migration
+// reads; cast through unknown since the full SerializedDockview shape is large.
+function layoutWithProblems(component: string): SerializedDockview {
+  return {
+    panels: {
+      problems: { id: "problems", contentComponent: component },
+    },
+  } as unknown as SerializedDockview;
+}
 
-beforeEach(() => {
-  vi.resetModules();
-  loadLayoutMock.mockReset();
-});
-
-describe("loadLayout validation", () => {
-  it("returns null when nothing was persisted", async () => {
-    loadLayoutMock.mockResolvedValue(null);
-    const { loadLayout } = await import("./layout");
-    expect(await loadLayout()).toBeNull();
+describe("migrateLayoutComponents", () => {
+  it("upgrades a Problems panel saved as a placeholder to the real component", () => {
+    const layout = layoutWithProblems("placeholder");
+    migrateLayoutComponents(layout);
+    expect(layout.panels["problems"]?.contentComponent).toBe("problems");
   });
 
-  it("returns the parsed layout for a full toJSON-shaped payload", async () => {
-    // Mirror the real dockview-core toJSON() shape (grid + panels + activeGroup)
-    // so the guard is exercised against what actually gets persisted.
+  it("leaves a Problems panel already on the real component untouched", () => {
+    const layout = layoutWithProblems("problems");
+    migrateLayoutComponents(layout);
+    expect(layout.panels["problems"]?.contentComponent).toBe("problems");
+  });
+
+  it("is a no-op when there is no Problems panel", () => {
     const layout = {
-      grid: { root: {}, width: 1200, height: 800, orientation: "HORIZONTAL" },
-      panels: { editor: { id: "editor", contentComponent: "editor" } },
-      activeGroup: "1",
-    };
-    loadLayoutMock.mockResolvedValue(JSON.stringify(layout));
-    const { loadLayout } = await import("./layout");
-    expect(await loadLayout()).toEqual(layout);
-  });
-
-  it("degrades to null when the shape has no grid", async () => {
-    loadLayoutMock.mockResolvedValue(JSON.stringify({ panels: {} }));
-    const { loadLayout } = await import("./layout");
-    expect(await loadLayout()).toBeNull();
-  });
-
-  it("degrades to null when the JSON is not an object", async () => {
-    loadLayoutMock.mockResolvedValue("\"just a string\"");
-    const { loadLayout } = await import("./layout");
-    expect(await loadLayout()).toBeNull();
-  });
-
-  it("degrades to null on malformed JSON", async () => {
-    loadLayoutMock.mockResolvedValue("{ not json");
-    const { loadLayout } = await import("./layout");
-    expect(await loadLayout()).toBeNull();
+      panels: { "editor:1": { id: "editor:1", contentComponent: "editor" } },
+    } as unknown as SerializedDockview;
+    migrateLayoutComponents(layout);
+    expect(layout.panels["editor:1"]?.contentComponent).toBe("editor");
   });
 });

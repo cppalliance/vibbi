@@ -10,7 +10,7 @@ import "dockview-core/dist/styles/dockview.css";
 import { buildDefaultLayout } from "./defaultLayout";
 import { createTabHeaderAction } from "./tabHeaderAction";
 import { createComponent } from "./panels";
-import { loadLayout, saveLayout } from "./layout";
+import { loadLayout, migrateLayoutComponents, saveLayout } from "./layout";
 import {
   addSidebarPanel,
   configureSidebarGroup,
@@ -52,6 +52,9 @@ export default function Dock(): JSX.Element {
     void loadLayout().then(async (serialized) => {
       if (serialized) {
         try {
+          // Upgrade any panel a stale layout saved as a bare placeholder (the
+          // Problems panel predates its real renderer) so returning users get it.
+          migrateLayoutComponents(serialized);
           // Re-read every file-backed editor tab from disk BEFORE fromJSON, so
           // each restored editor panel resolves with its content already in hand
           // (no empty flash). Untitled or unreadable tabs read nothing here and
