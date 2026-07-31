@@ -12,26 +12,15 @@ import Dock from "./Dock";
 import { ResizeHandles } from "./ResizeHandles";
 import { TitleBar } from "./TitleBar";
 import "./shell.css";
-import {
-  openCommandPalette,
-  openQuickOpen,
-  registerBuiltinCommands,
-} from "../commands/builtins";
-import { openBrowserPanel } from "../services/browser";
+import { registerBuiltinCommands } from "../commands/builtins";
+import { dispatchKeybinding } from "../commands/keybindings";
 import { ContextMenu } from "../components/ContextMenu";
 import { Notifications } from "../components/Notifications";
 import { QuickOverlay } from "../components/QuickOverlay";
 import { setSidebarTitle } from "../services/dock";
-import {
-  closeActiveEditor,
-  newUntitledDocument,
-  saveActiveDocument,
-  splitActiveEditor,
-} from "../services/editor";
-import { newTerminalPanel, splitTerminalPanel } from "../services/terminal";
 import { initTheme } from "../services/theme";
-import { activeView, showView, toggleSideBar, viewLabel } from "../services/workbench";
-import { formatZoomPercent, initZoom, resetZoom, zoom, zoomIn, zoomOut } from "../services/zoom";
+import { activeView, viewLabel } from "../services/workbench";
+import { formatZoomPercent, initZoom, resetZoom, zoom } from "../services/zoom";
 
 export default function Shell(): JSX.Element {
   registerBuiltinCommands();
@@ -53,65 +42,13 @@ export default function Shell(): JSX.Element {
     void initZoom();
   });
 
-  // Global keybindings for the interaction surfaces. Kept here so there is one
-  // owner; individual commands still carry their hint for display.
+  // Global keybindings: one handler dispatches every chord through the
+  // data-driven registry (see commands/keybindings.ts), which runs the bound
+  // command. An unbound chord falls through untouched (e.g. to the menu bar's
+  // Alt handling).
   onMount(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const ctrl = event.ctrlKey || event.metaKey;
-      if (ctrl && event.shiftKey && (event.key === "P" || event.key === "p")) {
-        event.preventDefault();
-        openCommandPalette();
-      } else if (ctrl && event.shiftKey && (event.key === "F" || event.key === "f")) {
-        event.preventDefault();
-        showView("search");
-      } else if (ctrl && event.shiftKey && event.code === "Backquote") {
-        // New Terminal (VS Code `Ctrl+Shift+` `). Matched by physical key code
-        // because Shift rewrites `event.key` (backtick -> "~") on many layouts.
-        event.preventDefault();
-        newTerminalPanel();
-      } else if (ctrl && event.shiftKey && event.code === "Digit5") {
-        // Split Terminal (VS Code `Ctrl+Shift+5`). Matched by code since Shift
-        // rewrites `event.key` ("5" -> "%").
-        event.preventDefault();
-        splitTerminalPanel();
-      } else if (ctrl && event.shiftKey && (event.key === "B" || event.key === "b")) {
-        // Open Browser (Cursor `Ctrl+Shift+B`). Ctrl+B (no Shift) toggles the
-        // side bar, so this stays distinct.
-        event.preventDefault();
-        openBrowserPanel();
-      } else if (ctrl && !event.shiftKey && (event.key === "P" || event.key === "p")) {
-        event.preventDefault();
-        openQuickOpen();
-      } else if (ctrl && !event.shiftKey && (event.key === "B" || event.key === "b")) {
-        event.preventDefault();
-        toggleSideBar();
-      } else if (ctrl && !event.shiftKey && (event.key === "N" || event.key === "n")) {
-        event.preventDefault();
-        newUntitledDocument();
-      } else if (ctrl && !event.shiftKey && (event.key === "S" || event.key === "s")) {
-        event.preventDefault();
-        void saveActiveDocument();
-      } else if (ctrl && !event.shiftKey && (event.key === "W" || event.key === "w")) {
-        event.preventDefault();
-        closeActiveEditor();
-      } else if (ctrl && !event.shiftKey && event.key === "\\") {
-        // Split Editor (VS Code / Cursor `Ctrl+\`): a second view of the active
-        // editor's document, side by side. Excludes Shift so `Ctrl+Shift+\`
-        // (jump to matching bracket, a later binding) stays free.
-        event.preventDefault();
-        splitActiveEditor("right");
-      } else if (ctrl && (event.key === "=" || event.key === "+")) {
-        // `Ctrl+=`, `Ctrl++`, and `Ctrl+Shift+=` (which yields "+" on many
-        // layouts) are all the same "zoom in" intent.
-        event.preventDefault();
-        zoomIn();
-      } else if (ctrl && event.key === "-") {
-        event.preventDefault();
-        zoomOut();
-      } else if (ctrl && event.key === "0") {
-        event.preventDefault();
-        resetZoom();
-      }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      dispatchKeybinding(event);
     };
     window.addEventListener("keydown", onKeyDown);
     onCleanup(() => window.removeEventListener("keydown", onKeyDown));
