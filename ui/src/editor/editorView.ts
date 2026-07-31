@@ -122,7 +122,12 @@ function baseExtensions(): Extension[] {
     keymap.of([
       ...closeBracketsKeymap,
       ...defaultKeymap,
-      ...searchKeymap,
+      // Drop CodeMirror's Mod-g / Shift-Mod-g (find next/prev): Ctrl+G is the
+      // workbench's Go to Line (VS Code parity). Find next/prev remain on
+      // F3 / Shift+F3, which VS Code uses too.
+      ...searchKeymap.filter(
+        (binding) => binding.key !== "Mod-g" && binding.key !== "Shift-Mod-g",
+      ),
       ...historyKeymap,
       ...foldKeymap,
       ...completionKeymap,
