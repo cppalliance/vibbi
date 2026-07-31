@@ -8,10 +8,11 @@ import {
 } from "./sidebarPanel";
 
 describe("sideBarViewKind", () => {
-  it("maps explorer, search, and scm to their own bodies", () => {
+  it("maps explorer, search, scm, and outline to their own bodies", () => {
     expect(sideBarViewKind("explorer")).toBe("explorer");
     expect(sideBarViewKind("search")).toBe("search");
     expect(sideBarViewKind("scm")).toBe("scm");
+    expect(sideBarViewKind("outline")).toBe("outline");
   });
 
   it("falls back to a placeholder for views without a body yet", () => {

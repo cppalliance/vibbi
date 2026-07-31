@@ -9,7 +9,7 @@ import { focusSidebar, setSidebarVisible } from "./dock";
 // The activity-bar views the side bar can show. The closed set lives here with
 // the state it types, so the signal and every `showView` caller cannot drift
 // onto an unknown view id.
-export const VIEW_IDS = ["explorer", "search", "scm", "run"] as const;
+export const VIEW_IDS = ["explorer", "search", "scm", "outline", "run"] as const;
 export type ViewId = (typeof VIEW_IDS)[number];
 
 // Human-readable label per view, shown in the activity-bar tooltips and the
@@ -19,6 +19,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   explorer: "Explorer",
   search: "Search",
   scm: "Source Control",
+  outline: "Outline",
   run: "Run and Debug",
 };
 

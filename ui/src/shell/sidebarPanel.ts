@@ -23,7 +23,12 @@ export const SIDEBAR_MIN_WIDTH = 180;
 
 // Which body the side bar renders for a given activity-bar view. Views without a
 // real implementation yet ("run") fall back to a placeholder.
-export type SideBarViewKind = "explorer" | "search" | "scm" | "placeholder";
+export type SideBarViewKind =
+  | "explorer"
+  | "search"
+  | "scm"
+  | "outline"
+  | "placeholder";
 
 // Maps an activity-bar view to the body the side bar should render. Pure so the
 // selection is testable without mounting the component.
@@ -36,6 +41,9 @@ export function sideBarViewKind(view: ViewId): SideBarViewKind {
   }
   if (view === "scm") {
     return "scm";
+  }
+  if (view === "outline") {
+    return "outline";
   }
   return "placeholder";
 }

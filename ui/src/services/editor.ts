@@ -8,6 +8,7 @@
 // untitled in-memory buffer; either way the model tracks them uniformly.
 import type { DockviewApi } from "dockview-core";
 import type { EditorView } from "@codemirror/view";
+import { createSignal } from "solid-js";
 
 import { DocumentStore, type EditorDocument } from "../editor/documents";
 import { revealPosition } from "../editor/editorView";
@@ -23,6 +24,25 @@ import { basename } from "./path";
 
 // The single open-document model the whole app shares.
 export const documents = new DocumentStore();
+
+// The active editor's document as a reactive signal, so Solid views (the
+// Outline) can follow the focused editor. The `DocumentStore` is intentionally
+// non-reactive (a pure model), so this signal mirrors its active document,
+// updated from Dockview's tab activation/removal events in `attachEditorTracking`.
+const [activeEditorDoc, setActiveEditorDoc] = createSignal<EditorDocument | null>(
+  null,
+);
+export { activeEditorDoc };
+
+// Scrolls the mounted view of `docId` to a 1-based (`line`, `column`). Public
+// entry for the Outline's click-to-jump; a no-op when no view is mounted.
+export function revealEditorPosition(
+  docId: string,
+  line: number,
+  column: number,
+): void {
+  revealInEditor(docId, line, column);
+}
 
 // The live views per document are tracked by the viewSync module, which also
 // mirrors edits between a document's views when it is split across groups. These
@@ -157,6 +177,7 @@ export function attachEditorTracking(api: DockviewApi): () => void {
     const docId = panelToDoc.get(panel.id);
     if (docId) {
       documents.setActive(docId);
+      setActiveEditorDoc(documents.get(docId) ?? null);
     }
   });
   const removeSub = api.onDidRemovePanel((panel) => {
@@ -171,6 +192,9 @@ export function attachEditorTracking(api: DockviewApi): () => void {
     const stillOpen = [...panelToDoc.values()].some((id) => id === docId);
     if (!stillOpen) {
       documents.close(docId);
+      // Follow the model's new active document (or none) so the Outline updates
+      // when the focused editor closes.
+      setActiveEditorDoc(documents.active() ?? null);
     }
   });
   return () => {

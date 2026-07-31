@@ -29,6 +29,7 @@ const VIEWS = [
   { id: "explorer", icon: "files" },
   { id: "search", icon: "search" },
   { id: "scm", icon: "source-control" },
+  { id: "outline", icon: "symbol-class" },
   { id: "run", icon: "debug-alt" },
 ] as const satisfies readonly { id: ViewId; icon: string }[];
 

@@ -1112,6 +1112,57 @@ body,
   color: var(--editor-git-deleted);
 }
 
+/* Outline view: the active editor's symbol tree */
+.vibbi-outline {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+.vibbi-outline-empty {
+  padding: 8px 12px;
+  color: var(--vibbi-fg-dim);
+  font-size: var(--vibbi-font-size-sm);
+}
+
+.vibbi-outline-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 10px;
+  background: none;
+  border: none;
+  color: var(--vibbi-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vibbi-outline-row:hover {
+  background: var(--vibbi-selected);
+}
+
+.vibbi-outline-row .codicon {
+  flex: 0 0 auto;
+  color: var(--vibbi-fg-dim);
+}
+
+.vibbi-outline-name {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.vibbi-outline-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vibbi-fg-dim);
+  font-size: 12px;
+}
+
 /* Modal confirmation (delete, and any other are-you-sure flow) */
 .vibbi-confirm {
   width: min(420px, 90vw);
