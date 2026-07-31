@@ -15,6 +15,13 @@ import {
   toggleBlockComment,
   toggleComment,
 } from "@codemirror/commands";
+import {
+  foldAll,
+  foldCode,
+  toggleFold,
+  unfoldAll,
+  unfoldCode,
+} from "@codemirror/language";
 import { openSearchPanel } from "@codemirror/search";
 import type { EditorView } from "@codemirror/view";
 
@@ -46,3 +53,12 @@ export const editorIndentLess = (): boolean => run(indentLess);
 // uses it, so there is no double-fire).
 export const openEditorFind = (): boolean => run(openSearchPanel);
 export const openEditorReplace = (): boolean => run(openSearchPanel);
+
+// Code folding. The keys (Ctrl+Shift+[ / ] at the cursor, Ctrl+Alt+[ / ] for
+// all) are already bound inside the editor by foldKeymap; these wrappers make
+// the same commands runnable from the palette and menus.
+export const editorFoldAtCursor = (): boolean => run(foldCode);
+export const editorUnfoldAtCursor = (): boolean => run(unfoldCode);
+export const editorToggleFold = (): boolean => run(toggleFold);
+export const editorFoldAll = (): boolean => run(foldAll);
+export const editorUnfoldAll = (): boolean => run(unfoldAll);
