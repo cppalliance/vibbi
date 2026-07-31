@@ -48,7 +48,10 @@ export class StickyScroll {
 
   // Recomputes and repaints the pinned headers for the current scroll position.
   update(): void {
-    const top = this.view.scrollDOM.scrollTop;
+    // `lineBlockAtHeight` measures from the top of the content, so subtract the
+    // content's top padding from the raw scroll offset to avoid an off-by-one at
+    // a scroll boundary.
+    const top = this.view.scrollDOM.scrollTop - this.view.documentPadding.top;
     const block = this.view.lineBlockAtHeight(top);
     const topLine = this.view.state.doc.lineAt(block.from).number - 1;
     const headers = stickyHeaders(this.getSymbols(), topLine);
