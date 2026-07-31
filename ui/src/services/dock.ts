@@ -58,3 +58,19 @@ export function setSidebarTitle(title: string): void {
 export function focusPanel(id: string): void {
   api?.getPanel(id)?.api.setActive();
 }
+
+// Hides or shows the bottom panel group (terminal / problems / output) without
+// destroying it, like the side bar toggle. The group is found via the first of
+// its panels that is present. No-op when the dock or the group is absent.
+export function setBottomPanelVisible(visible: boolean): void {
+  if (!api) {
+    return;
+  }
+  for (const id of ["terminal", "problems", "output"]) {
+    const group = api.getPanel(id)?.group;
+    if (group) {
+      group.api.setVisible(visible);
+      return;
+    }
+  }
+}

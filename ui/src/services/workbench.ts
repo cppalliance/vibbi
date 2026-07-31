@@ -4,7 +4,7 @@
 // that keeps the reactive surface small (no context provider, no store object).
 import { createSignal } from "solid-js";
 
-import { focusSidebar, setSidebarVisible } from "./dock";
+import { focusSidebar, setBottomPanelVisible, setSidebarVisible } from "./dock";
 
 // The activity-bar views the side bar can show. The closed set lives here with
 // the state it types, so the signal and every `showView` caller cannot drift
@@ -32,8 +32,13 @@ export function viewLabel(view: ViewId): string {
 const [sideBarOpen, setSideBarOpen] = createSignal(true);
 // Which activity-bar view is selected.
 const [activeView, setActiveView] = createSignal<ViewId>("explorer");
+// Whether the status bar and activity bar chrome are shown (VS Code lets both
+// be hidden). The bottom panel's visibility lives in the dock (it is a Dockview
+// group), toggled via `toggleBottomPanel`.
+const [statusBarVisible, setStatusBarVisible] = createSignal(true);
+const [activityBarVisible, setActivityBarVisible] = createSignal(true);
 
-export { sideBarOpen, activeView };
+export { sideBarOpen, activeView, statusBarVisible, activityBarVisible };
 
 // Flips the side bar between shown and hidden. `sideBarOpen` stays the source of
 // truth for the activity-bar active indicator; the dock call hides/shows the
@@ -51,4 +56,26 @@ export function showView(view: ViewId): void {
   setSideBarOpen(true);
   setSidebarVisible(true);
   focusSidebar();
+}
+
+// The bottom panel (terminal / problems / output) visibility, mirrored here so
+// the command's active state is reactive while the dock owns the real group.
+const [panelOpen, setPanelOpen] = createSignal(true);
+export { panelOpen };
+
+// Toggles the bottom panel group (VS Code's Ctrl+J).
+export function toggleBottomPanel(): void {
+  const next = !panelOpen();
+  setPanelOpen(next);
+  setBottomPanelVisible(next);
+}
+
+// Toggles the status bar chrome.
+export function toggleStatusBar(): void {
+  setStatusBarVisible((visible) => !visible);
+}
+
+// Toggles the activity bar chrome.
+export function toggleActivityBar(): void {
+  setActivityBarVisible((visible) => !visible);
 }

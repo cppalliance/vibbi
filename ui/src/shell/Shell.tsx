@@ -6,7 +6,7 @@
 // service so commands can toggle them too. This component also mounts the
 // interaction surfaces (command palette, quick open, notifications, context
 // menus) and owns the global keybindings.
-import { createEffect, onCleanup, onMount, type JSX } from "solid-js";
+import { createEffect, onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import Dock from "./Dock";
 import { ResizeHandles } from "./ResizeHandles";
@@ -24,7 +24,7 @@ import { focusPanel, setSidebarTitle } from "../services/dock";
 import { activeCursor, activeEditorDoc } from "../services/editor";
 import { initSettings } from "../services/settings";
 import { initTheme } from "../services/theme";
-import { activeView, viewLabel } from "../services/workbench";
+import { activeView, statusBarVisible, viewLabel } from "../services/workbench";
 import { formatZoomPercent, initZoom, resetZoom, zoom } from "../services/zoom";
 
 export default function Shell(): JSX.Element {
@@ -79,6 +79,7 @@ export default function Shell(): JSX.Element {
         </section>
       </div>
 
+      <Show when={statusBarVisible()}>
       <div class="vibbi-statusbar" role="contentinfo" aria-label="Status Bar">
         <span class="vibbi-statusbar-item">
           <i class="codicon codicon-git-branch" aria-hidden="true" />
@@ -111,6 +112,7 @@ export default function Shell(): JSX.Element {
           <i class="codicon codicon-bell" aria-hidden="true" />
         </span>
       </div>
+      </Show>
 
       <QuickOverlay />
       <Notifications />

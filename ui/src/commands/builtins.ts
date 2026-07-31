@@ -43,7 +43,13 @@ import { showQuickPick } from "../services/quickOpen";
 import { openSettingsPanel } from "../services/settingsPanel";
 import { toggleTheme } from "../services/theme";
 import { resetZoom, zoomIn, zoomOut } from "../services/zoom";
-import { showView, toggleSideBar } from "../services/workbench";
+import {
+  showView,
+  toggleActivityBar,
+  toggleBottomPanel,
+  toggleSideBar,
+  toggleStatusBar,
+} from "../services/workbench";
 import { CommandRegistry, type Command } from "./registry";
 
 // The single registry instance the workbench uses.
@@ -202,6 +208,25 @@ export function registerBuiltinCommands(): void {
       category: "View",
       keybinding: "Ctrl+B",
       run: () => toggleSideBar(),
+    },
+    {
+      id: "view.togglePanel",
+      title: "Toggle Panel",
+      category: "View",
+      keybinding: "Ctrl+J",
+      run: () => toggleBottomPanel(),
+    },
+    {
+      id: "view.toggleStatusBar",
+      title: "Toggle Status Bar Visibility",
+      category: "View",
+      run: () => toggleStatusBar(),
+    },
+    {
+      id: "view.toggleActivityBar",
+      title: "Toggle Activity Bar Visibility",
+      category: "View",
+      run: () => toggleActivityBar(),
     },
     {
       id: "workbench.focusNextPart",

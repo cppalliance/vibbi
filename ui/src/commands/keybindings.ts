@@ -24,6 +24,7 @@ export const KEYBINDINGS: readonly Keybinding[] = [
   { chord: "Ctrl+Shift+O", command: "editor.gotoSymbol" },
   { chord: "Ctrl+Shift+F", command: "edit.findInFiles" },
   { chord: "Ctrl+B", command: "view.toggleSideBar" },
+  { chord: "Ctrl+J", command: "view.togglePanel" },
   { chord: "Ctrl+,", command: "preferences.open" },
   { chord: "F6", command: "workbench.focusNextPart" },
   { chord: "Shift+F6", command: "workbench.focusPreviousPart" },

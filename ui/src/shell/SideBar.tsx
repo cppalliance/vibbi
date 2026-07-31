@@ -7,7 +7,7 @@
 // body switches between Explorer, Search, and a placeholder on the active view.
 // The side-bar context menu lives here (moved out of Shell) since it acts on
 // this surface.
-import { Match, Switch, type JSX } from "solid-js";
+import { Match, Show, Switch, type JSX } from "solid-js";
 
 import ActivityBar from "./ActivityBar";
 import Explorer from "../explorer/Explorer";
@@ -16,7 +16,12 @@ import Search from "../search/Search";
 import SourceControl from "../scm/SourceControl";
 import { openContextMenu } from "../services/contextMenu";
 import { addFolder } from "../services/fs";
-import { activeView, toggleSideBar, viewLabel } from "../services/workbench";
+import {
+  activeView,
+  activityBarVisible,
+  toggleSideBar,
+  viewLabel,
+} from "../services/workbench";
 import { sideBarViewKind } from "./sidebarPanel";
 
 // A context menu on the side bar's empty area: add a folder to the workspace,
@@ -46,7 +51,9 @@ export default function SideBar(): JSX.Element {
 
   return (
     <div class="vibbi-sidebar-panel">
-      <ActivityBar />
+      <Show when={activityBarVisible()}>
+        <ActivityBar />
+      </Show>
       <div class="vibbi-sidebar-header">{label()}</div>
       <div class="vibbi-sidebar-body" onContextMenu={onSideBarContextMenu}>
         <Switch fallback={`${label()} view - placeholder`}>

@@ -77,6 +77,9 @@ export const MENUS: readonly Menu[] = [
     mnemonic: "V",
     items: [
       { commandId: "view.toggleSideBar" },
+      { commandId: "view.togglePanel" },
+      { commandId: "view.toggleActivityBar" },
+      { commandId: "view.toggleStatusBar" },
       { commandId: "view.resetLayout" },
       { separator: true },
       { commandId: "workbench.action.splitEditorRight" },
