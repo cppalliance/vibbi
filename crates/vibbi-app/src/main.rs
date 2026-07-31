@@ -511,6 +511,90 @@ fn git_commit(state: State<'_, AppState>, message: String) -> Result<(), String>
     }
 }
 
+/// Stages the file at `path` (adds it to the git index), for the Source Control
+/// view's per-file stage action.
+///
+/// `path` is validated against the permitted roots before the repository is
+/// touched.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, the path escapes the roots,
+/// or staging fails.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path argument to an owned String"
+)]
+fn git_stage(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let resolved = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.resolve(Path::new(&path)).map_err(|e| e.to_string())?
+    };
+    vibbi_fs::git::stage(&resolved).map_err(|e| e.to_string())
+}
+
+/// Unstages the file at `path` (resets its index entry to HEAD), for the Source
+/// Control view's per-file unstage action.
+///
+/// `path` is validated against the permitted roots before the repository is
+/// touched.
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, the path escapes the roots,
+/// or unstaging fails.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the path argument to an owned String"
+)]
+fn git_unstage(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let resolved = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.resolve(Path::new(&path)).map_err(|e| e.to_string())?
+    };
+    vibbi_fs::git::unstage(&resolved).map_err(|e| e.to_string())
+}
+
+/// Commits the currently staged changes (the index) across the open roots with
+/// `message`, without staging anything first - the Source Control "Commit" when
+/// there are staged changes (as opposed to [`git_commit`]'s stage-all).
+///
+/// # Errors
+/// Returns a message if the state lock is poisoned, no folder is open, nothing
+/// was staged anywhere, or a commit fails.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes the message argument to an owned String"
+)]
+fn git_commit_staged(state: State<'_, AppState>, message: String) -> Result<(), String> {
+    let roots = {
+        let workspace = state.workspace.lock().map_err(|_| lock_poisoned())?;
+        workspace.root_paths()
+    };
+    if roots.is_empty() {
+        return Err("no folder is open".to_owned());
+    }
+    let mut committed = false;
+    for root in &roots {
+        match vibbi_fs::git::commit_index(root, &message) {
+            Ok(()) => committed = true,
+            Err(
+                vibbi_fs::git::GitError::NothingToCommit | vibbi_fs::git::GitError::NotARepository,
+            ) => {}
+            Err(err) => return Err(err.to_string()),
+        }
+    }
+    if committed {
+        Ok(())
+    } else {
+        Err(vibbi_fs::git::GitError::NothingToCommit.to_string())
+    }
+}
+
 /// Blames the file at `path`, returning per-line-run commit attribution for the
 /// editor's current-line blame annotation.
 ///
@@ -701,6 +785,9 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             git_commit,
             git_discard,
             git_blame,
+            git_stage,
+            git_unstage,
+            git_commit_staged,
             browser::browser_create,
             browser::browser_destroy,
             browser::browser_navigate,
@@ -851,7 +938,7 @@ mod tests {
     /// `#[tauri::command]` fed to `collect_commands!` must be listed here; a
     /// command dropped from the builder makes the coverage assertion below fail,
     /// so the typed frontend surface cannot silently lose a command.
-    const ALL_COMMANDS: [&str; 50] = [
+    const ALL_COMMANDS: [&str; 53] = [
         "app_version",
         "save_layout",
         "load_layout",
@@ -875,6 +962,9 @@ mod tests {
         "git_commit",
         "git_discard",
         "git_blame",
+        "git_stage",
+        "git_unstage",
+        "git_commit_staged",
         "browser_create",
         "browser_destroy",
         "browser_navigate",

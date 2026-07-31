@@ -59,6 +59,25 @@ export async function gitDiscard(path: string): Promise<void> {
   await commands.gitDiscard(path);
 }
 
+// Stages the file at `path` (adds it to the index). Rejects with the backend
+// message on failure, which the caller surfaces.
+export async function gitStage(path: string): Promise<void> {
+  await commands.gitStage(path);
+}
+
+// Unstages the file at `path` (resets its index entry to HEAD). Rejects with the
+// backend message on failure.
+export async function gitUnstage(path: string): Promise<void> {
+  await commands.gitUnstage(path);
+}
+
+// Commits the currently staged changes (the index) with `message`, without
+// staging anything first. Rejects with the backend message (blank message,
+// unset identity, nothing staged), which the caller surfaces.
+export async function gitCommitStaged(message: string): Promise<void> {
+  await commands.gitCommitStaged(message);
+}
+
 // Blames the file at `path` for the editor's current-line annotation. Returns
 // an empty list outside Tauri, outside a repository, for an untracked file, or
 // on failure, so the annotation is simply absent.

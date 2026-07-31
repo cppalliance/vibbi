@@ -262,6 +262,40 @@ export const commands = {
 	 */
 	gitBlame: (path: string) => __TAURI_INVOKE<GitBlameHunk[]>("git_blame", { path }),
 	/**
+	 *  Stages the file at `path` (adds it to the git index), for the Source Control
+	 *  view's per-file stage action.
+	 * 
+	 *  `path` is validated against the permitted roots before the repository is
+	 *  touched.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, the path escapes the roots,
+	 *  or staging fails.
+	 */
+	gitStage: (path: string) => __TAURI_INVOKE<null>("git_stage", { path }),
+	/**
+	 *  Unstages the file at `path` (resets its index entry to HEAD), for the Source
+	 *  Control view's per-file unstage action.
+	 * 
+	 *  `path` is validated against the permitted roots before the repository is
+	 *  touched.
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, the path escapes the roots,
+	 *  or unstaging fails.
+	 */
+	gitUnstage: (path: string) => __TAURI_INVOKE<null>("git_unstage", { path }),
+	/**
+	 *  Commits the currently staged changes (the index) across the open roots with
+	 *  `message`, without staging anything first - the Source Control "Commit" when
+	 *  there are staged changes (as opposed to [`git_commit`]'s stage-all).
+	 * 
+	 *  # Errors
+	 *  Returns a message if the state lock is poisoned, no folder is open, nothing
+	 *  was staged anywhere, or a commit fails.
+	 */
+	gitCommitStaged: (message: string) => __TAURI_INVOKE<null>("git_commit_staged", { message }),
+	/**
 	 *  Creates the native browser webview for `panel_id` over `rect`, loading the
 	 *  resolved `url`, and registers its session.
 	 * 
@@ -786,8 +820,15 @@ export type GitLineChange = {
 export type GitStatusEntry = {
 	/**  The absolute path of the changed file. */
 	path: string,
-	/**  How the file changed relative to HEAD. */
+	/**  How the file changed. */
 	status: GitFileStatus,
+	/**
+	 *  Whether this change is staged (in the index, HEAD-vs-index) rather than
+	 *  unstaged (in the working tree, index-vs-workdir). A file changed in both
+	 *  contributes two entries, one of each - matching VS Code's Staged Changes
+	 *  and Changes groups.
+	 */
+	staged: boolean,
 };
 
 /**

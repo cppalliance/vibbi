@@ -17,8 +17,11 @@ import { openFile } from "../services/editor";
 import { onFsChange, roots } from "../services/fs";
 import {
   gitCommit,
+  gitCommitStaged,
   gitDiscard,
+  gitStage,
   gitStatus,
+  gitUnstage,
   type GitStatusEntry,
 } from "../services/git";
 import { notifyError, notifyInfo } from "../services/notifications";
@@ -33,6 +36,27 @@ const [changes, setChanges] = createSignal<readonly GitStatusEntry[]>([]);
 // Reloads the changed-files list from the backend.
 async function refresh(): Promise<void> {
   setChanges(await gitStatus());
+}
+
+// Stages `entry`'s file (adds it to the index), then refreshes. A failure is
+// surfaced as the backend message.
+async function stageEntry(entry: GitStatusEntry): Promise<void> {
+  try {
+    await gitStage(entry.path);
+    await refresh();
+  } catch (err) {
+    notifyError(typeof err === "string" ? err : "Stage failed");
+  }
+}
+
+// Unstages `entry`'s file (resets its index entry to HEAD), then refreshes.
+async function unstageEntry(entry: GitStatusEntry): Promise<void> {
+  try {
+    await gitUnstage(entry.path);
+    await refresh();
+  } catch (err) {
+    notifyError(typeof err === "string" ? err : "Unstage failed");
+  }
 }
 
 // Confirms, then discards `entry`'s changes: an untracked file is trashed, a
@@ -88,38 +112,55 @@ function ChangeRow(props: { entry: GitStatusEntry }): JSX.Element {
     }
     openDiffPanel(path);
   };
-  // Right-click: open plus a discard/delete action (a deleted file, with no
-  // working copy, offers nothing here).
+  // Right-click: open, stage/unstage (by which group the row is in), and a
+  // discard/delete action (a deleted working-tree file offers no open).
   const onContextMenu = (event: MouseEvent): void => {
-    const status = props.entry.status;
-    if (status === "deleted") {
-      return;
-    }
-    const items: ContextMenuItem[] = [
-      {
+    const { status, staged } = props.entry;
+    const items: ContextMenuItem[] = [];
+    if (!(status === "deleted" && !staged)) {
+      items.push({
         id: "scm.open",
         label: status === "untracked" ? "Open File" : "Open Changes",
         run: open,
-      },
-      { id: "scm.sep", separator: true },
-      {
-        id: "scm.discard",
-        label: status === "untracked" ? "Delete (Move to Trash)" : "Discard Changes",
-        run: () => void discardEntry(props.entry),
-      },
-    ];
+      });
+    }
+    items.push(
+      staged
+        ? { id: "scm.unstage", label: "Unstage Changes", run: () => void unstageEntry(props.entry) }
+        : { id: "scm.stage", label: "Stage Changes", run: () => void stageEntry(props.entry) },
+    );
+    if (!staged) {
+      items.push(
+        { id: "scm.sep", separator: true },
+        {
+          id: "scm.discard",
+          label: status === "untracked" ? "Delete (Move to Trash)" : "Discard Changes",
+          run: () => void discardEntry(props.entry),
+        },
+      );
+    }
     openContextMenu(event, items);
   };
   return (
-    <button
-      type="button"
-      class="vibbi-scm-row"
-      title={props.entry.path}
-      onClick={open}
-      onContextMenu={onContextMenu}
-    >
-      <span class="vibbi-scm-name">{basename(props.entry.path)}</span>
-      <span class="vibbi-scm-dir">{relativeDir(props.entry.path)}</span>
+    <div class="vibbi-scm-row" title={props.entry.path} onContextMenu={onContextMenu}>
+      <button type="button" class="vibbi-scm-open" onClick={open}>
+        <span class="vibbi-scm-name">{basename(props.entry.path)}</span>
+        <span class="vibbi-scm-dir">{relativeDir(props.entry.path)}</span>
+      </button>
+      <button
+        type="button"
+        class="vibbi-scm-action"
+        title={props.entry.staged ? "Unstage Changes" : "Stage Changes"}
+        aria-label={props.entry.staged ? "Unstage Changes" : "Stage Changes"}
+        onClick={() =>
+          void (props.entry.staged ? unstageEntry(props.entry) : stageEntry(props.entry))
+        }
+      >
+        <i
+          class={`codicon codicon-${props.entry.staged ? "remove" : "add"}`}
+          aria-hidden="true"
+        />
+      </button>
       <span
         class={`vibbi-scm-badge vibbi-scm-${props.entry.status}`}
         title={badge().title}
@@ -127,7 +168,7 @@ function ChangeRow(props: { entry: GitStatusEntry }): JSX.Element {
       >
         {badge().letter}
       </span>
-    </button>
+    </div>
   );
 }
 
@@ -135,9 +176,15 @@ export default function SourceControl(): JSX.Element {
   const [message, setMessage] = createSignal("");
   const [committing, setCommitting] = createSignal(false);
 
-  // Commits all changes with the typed message (commit-all). On success the
-  // message clears and the list refreshes; a failure (blank message, unset git
-  // identity, nothing to commit) is surfaced as its backend message.
+  const staged = (): GitStatusEntry[] => changes().filter((entry) => entry.staged);
+  const unstaged = (): GitStatusEntry[] => changes().filter((entry) => !entry.staged);
+  // Commit the staged changes when any are staged; otherwise stage-all and
+  // commit (VS Code's default), so the one button always does the useful thing.
+  const commitLabel = (): string => (staged().length > 0 ? "Commit" : "Commit All");
+
+  // Commits with the typed message: the index when there are staged changes,
+  // else everything. On success the message clears and the list refreshes; a
+  // failure (blank message, unset identity, nothing to commit) is surfaced.
   const commit = async (): Promise<void> => {
     const text = message().trim();
     if (text === "" || committing()) {
@@ -145,7 +192,11 @@ export default function SourceControl(): JSX.Element {
     }
     setCommitting(true);
     try {
-      await gitCommit(text);
+      if (staged().length > 0) {
+        await gitCommitStaged(text);
+      } else {
+        await gitCommit(text);
+      }
       setMessage("");
       notifyInfo("Committed changes");
       await refresh();
@@ -204,14 +255,21 @@ export default function SourceControl(): JSX.Element {
           disabled={message().trim() === "" || committing()}
           onClick={() => void commit()}
         >
-          Commit All
+          {commitLabel()}
         </button>
       </div>
       <Show
         when={changes().length > 0}
         fallback={<div class="vibbi-scm-empty">No changes.</div>}
       >
-        <For each={changes()}>{(entry) => <ChangeRow entry={entry} />}</For>
+        <Show when={staged().length > 0}>
+          <div class="vibbi-scm-group-header">Staged Changes</div>
+          <For each={staged()}>{(entry) => <ChangeRow entry={entry} />}</For>
+        </Show>
+        <Show when={unstaged().length > 0}>
+          <div class="vibbi-scm-group-header">Changes</div>
+          <For each={unstaged()}>{(entry) => <ChangeRow entry={entry} />}</For>
+        </Show>
       </Show>
     </div>
   );

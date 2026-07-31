@@ -1159,12 +1159,35 @@ button.vibbi-breadcrumb-item:hover {
   font-size: var(--vibbi-font-size-sm);
 }
 
+.vibbi-scm-group-header {
+  padding: 4px 10px 2px;
+  color: var(--vibbi-fg-dim);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .vibbi-scm-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0 10px;
+}
+
+.vibbi-scm-row:hover {
+  background: var(--vibbi-selected);
+}
+
+/* The clickable name/dir region fills the row; the stage/unstage action and the
+   status badge sit to its right. */
+.vibbi-scm-open {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: baseline;
   gap: 6px;
-  width: 100%;
-  padding: 3px 10px;
+  padding: 3px 0;
   background: none;
   border: none;
   color: var(--vibbi-fg);
@@ -1173,8 +1196,25 @@ button.vibbi-breadcrumb-item:hover {
   cursor: pointer;
 }
 
-.vibbi-scm-row:hover {
-  background: var(--vibbi-selected);
+/* The stage (+) / unstage (-) action: revealed on row hover, like VS Code. */
+.vibbi-scm-action {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  background: none;
+  border: none;
+  color: var(--vibbi-fg-dim);
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.vibbi-scm-row:hover .vibbi-scm-action {
+  visibility: visible;
+}
+
+.vibbi-scm-action:hover {
+  color: var(--vibbi-fg);
 }
 
 .vibbi-scm-name {

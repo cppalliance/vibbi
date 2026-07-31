@@ -68,8 +68,13 @@ pub enum GitFileStatus {
 pub struct GitStatusEntry {
     /// The absolute path of the changed file.
     pub path: String,
-    /// How the file changed relative to HEAD.
+    /// How the file changed.
     pub status: GitFileStatus,
+    /// Whether this change is staged (in the index, HEAD-vs-index) rather than
+    /// unstaged (in the working tree, index-vs-workdir). A file changed in both
+    /// contributes two entries, one of each - matching VS Code's Staged Changes
+    /// and Changes groups.
+    pub staged: bool,
 }
 
 /// One contiguous run of lines attributed to a single commit, for the editor's
@@ -245,6 +250,122 @@ pub fn commit(root: &Path, message: &str) -> Result<(), GitError> {
     };
     // Refuse an empty commit: if the staged tree equals the parent's tree,
     // nothing changed.
+    if let Some(parent_commit) = &parent {
+        if parent_commit.tree_id() == tree_oid {
+            return Err(GitError::NothingToCommit);
+        }
+    }
+    let parents: Vec<&git2::Commit> = parent.iter().collect();
+    repo.commit(Some("HEAD"), &signature, &signature, message, &tree, &parents)?;
+    Ok(())
+}
+
+/// The workspace-relative, forward-slash path of `path` within its repository's
+/// work tree. Handles a deleted file (whose own path cannot be canonicalized) by
+/// resolving through its parent directory.
+///
+/// # Errors
+/// [`GitError::NotARepository`] when there is no work tree, or [`GitError::Git`]
+/// when the path cannot be resolved or lies outside the work tree.
+fn workdir_relative(repo: &Repository, path: &Path) -> Result<String, GitError> {
+    let workdir = repo.workdir().ok_or(GitError::NotARepository)?;
+    let workdir_canon = workdir.canonicalize().map_err(|e| GitError::Git(e.to_string()))?;
+    let path_canon = if path.exists() {
+        path.canonicalize().map_err(|e| GitError::Git(e.to_string()))?
+    } else {
+        // A deleted file: canonicalize its parent and rejoin the file name.
+        let parent = path.parent().ok_or_else(|| GitError::Git("no parent".to_owned()))?;
+        let name = path
+            .file_name()
+            .ok_or_else(|| GitError::Git("no file name".to_owned()))?;
+        parent
+            .canonicalize()
+            .map_err(|e| GitError::Git(e.to_string()))?
+            .join(name)
+    };
+    let rel = path_canon
+        .strip_prefix(&workdir_canon)
+        .map_err(|_| GitError::Git("path is outside the work tree".to_owned()))?;
+    let rel_str = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
+    if rel_str.is_empty() {
+        return Err(GitError::Git("empty repository-relative path".to_owned()));
+    }
+    Ok(rel_str)
+}
+
+/// Stages the file at `path`: adds its current content to the index (a new or
+/// modified file) or records its deletion (a file removed from disk).
+///
+/// # Errors
+/// [`GitError::NotARepository`] when `path` is not in a work tree, or
+/// [`GitError::Git`] on any libgit2 failure.
+pub fn stage(path: &Path) -> Result<(), GitError> {
+    let repo = Repository::discover(path).map_err(|_| GitError::NotARepository)?;
+    let rel = workdir_relative(&repo, path)?;
+    let mut index = repo.index()?;
+    if path.exists() {
+        index.add_path(Path::new(&rel))?;
+    } else {
+        index.remove_path(Path::new(&rel))?;
+    }
+    index.write()?;
+    Ok(())
+}
+
+/// Unstages the file at `path`: resets its index entry to HEAD, leaving the
+/// working-tree change intact. On an unborn branch (no HEAD) it drops the file
+/// from the index, undoing a first `add`.
+///
+/// # Errors
+/// [`GitError::NotARepository`] when `path` is not in a work tree, or
+/// [`GitError::Git`] on any libgit2 failure.
+pub fn unstage(path: &Path) -> Result<(), GitError> {
+    let repo = Repository::discover(path).map_err(|_| GitError::NotARepository)?;
+    let rel = workdir_relative(&repo, path)?;
+    if let Ok(head) = repo.head() {
+        let commit = head.peel_to_commit()?;
+        repo.reset_default(Some(commit.as_object()), [Path::new(&rel)].iter())?;
+    } else {
+        // Unborn branch (no HEAD): drop the entry from the index to undo a first
+        // `add`.
+        let mut index = repo.index()?;
+        index.remove_path(Path::new(&rel))?;
+        index.write()?;
+    }
+    Ok(())
+}
+
+/// Commits whatever is currently staged in `root`'s repository (the index as-is),
+/// without staging anything first - the counterpart to [`commit`], for a
+/// staged-only commit.
+///
+/// # Errors
+/// [`GitError::EmptyMessage`] for a blank message, [`GitError::NotARepository`]
+/// when `root` is not in a work tree, [`GitError::RepositoryBusy`] mid-operation,
+/// [`GitError::Signature`] when the identity is unset, [`GitError::NothingToCommit`]
+/// when the index matches HEAD, or [`GitError::Git`] for any other failure.
+pub fn commit_index(root: &Path, message: &str) -> Result<(), GitError> {
+    if message.trim().is_empty() {
+        return Err(GitError::EmptyMessage);
+    }
+    let repo = Repository::discover(root).map_err(|_| GitError::NotARepository)?;
+    if repo.state() != git2::RepositoryState::Clean {
+        return Err(GitError::RepositoryBusy);
+    }
+    let mut index = repo.index()?;
+    let tree_oid = index.write_tree()?;
+    let tree = repo.find_tree(tree_oid)?;
+    let signature = repo
+        .signature()
+        .map_err(|err| GitError::Signature(err.message().to_owned()))?;
+    let parent = match repo.head() {
+        Ok(head) => Some(head.peel_to_commit()?),
+        Err(_) => None,
+    };
     if let Some(parent_commit) = &parent {
         if parent_commit.tree_id() == tree_oid {
             return Err(GitError::NothingToCommit);
@@ -467,38 +588,56 @@ pub fn status(roots: &[PathBuf]) -> Result<Vec<GitStatusEntry>, GitError> {
             if !abs.starts_with(&root_canon) {
                 continue;
             }
-            let Some(status) = classify_status(entry.status()) else {
-                continue;
-            };
             let path = abs.to_string_lossy().into_owned();
-            if seen.insert(path.clone()) {
-                entries.push(GitStatusEntry { path, status });
+            let flags = entry.status();
+            // A file can be changed both in the index (staged) and in the working
+            // tree (unstaged); emit an entry for each side that changed.
+            if let Some(status) = classify_index(flags) {
+                if seen.insert((path.clone(), true)) {
+                    entries.push(GitStatusEntry { path: path.clone(), status, staged: true });
+                }
+            }
+            if let Some(status) = classify_worktree(flags) {
+                if seen.insert((path.clone(), false)) {
+                    entries.push(GitStatusEntry { path, status, staged: false });
+                }
             }
         }
     }
-    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    // Group by staged (staged first), then by path within each group.
+    entries.sort_by(|a, b| b.staged.cmp(&a.staged).then_with(|| a.path.cmp(&b.path)));
     Ok(entries)
 }
 
-/// Collapses git2's status bitflags into the single most significant change for
-/// the changed-files list, or `None` for an unchanged/ignored entry.
-fn classify_status(status: Status) -> Option<GitFileStatus> {
+/// The staged change for a file (HEAD vs index), or `None` when the index
+/// matches HEAD for it.
+fn classify_index(status: Status) -> Option<GitFileStatus> {
+    if status.is_index_new() {
+        Some(GitFileStatus::Added)
+    } else if status.is_index_modified() || status.is_index_typechange() {
+        Some(GitFileStatus::Modified)
+    } else if status.is_index_deleted() {
+        Some(GitFileStatus::Deleted)
+    } else if status.is_index_renamed() {
+        Some(GitFileStatus::Renamed)
+    } else {
+        None
+    }
+}
+
+/// The unstaged change for a file (index vs working tree), or `None` when the
+/// working tree matches the index for it. A conflicted file is reported here.
+fn classify_worktree(status: Status) -> Option<GitFileStatus> {
     if status.is_conflicted() {
         Some(GitFileStatus::Conflicted)
     } else if status.is_wt_new() {
         Some(GitFileStatus::Untracked)
-    } else if status.is_index_new() {
-        Some(GitFileStatus::Added)
-    } else if status.is_wt_deleted() || status.is_index_deleted() {
-        Some(GitFileStatus::Deleted)
-    } else if status.is_wt_renamed() || status.is_index_renamed() {
-        Some(GitFileStatus::Renamed)
-    } else if status.is_wt_modified()
-        || status.is_index_modified()
-        || status.is_wt_typechange()
-        || status.is_index_typechange()
-    {
+    } else if status.is_wt_modified() || status.is_wt_typechange() {
         Some(GitFileStatus::Modified)
+    } else if status.is_wt_deleted() {
+        Some(GitFileStatus::Deleted)
+    } else if status.is_wt_renamed() {
+        Some(GitFileStatus::Renamed)
     } else {
         None
     }
@@ -653,6 +792,74 @@ mod tests {
         assert_eq!(by_name("tracked.txt"), Some(GitFileStatus::Modified));
         assert_eq!(by_name("new.txt"), Some(GitFileStatus::Untracked));
         assert_eq!(entries.len(), 2);
+    }
+
+    #[test]
+    fn stage_then_unstage_moves_a_change_between_index_and_worktree() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        init_repo_with_file(dir.path(), "a.txt", "one\n");
+        let roots = vec![dir.path().to_path_buf()];
+        let file = dir.path().join("a.txt");
+        std::fs::write(&file, "one\ntwo\n").expect("modify");
+
+        // Modified but unstaged.
+        let entries = status(&roots).expect("status");
+        assert!(entries
+            .iter()
+            .any(|e| e.path.ends_with("a.txt") && !e.staged && e.status == GitFileStatus::Modified));
+
+        // After staging: a staged entry, and no unstaged one (working tree now
+        // matches the index).
+        stage(&file).expect("stage");
+        let entries = status(&roots).expect("status staged");
+        assert!(entries.iter().any(|e| e.path.ends_with("a.txt") && e.staged));
+        assert!(!entries.iter().any(|e| e.path.ends_with("a.txt") && !e.staged));
+
+        // Unstaging returns it to the working tree.
+        unstage(&file).expect("unstage");
+        let entries = status(&roots).expect("status unstaged");
+        assert!(entries.iter().any(|e| e.path.ends_with("a.txt") && !e.staged));
+        assert!(!entries.iter().any(|e| e.path.ends_with("a.txt") && e.staged));
+    }
+
+    #[test]
+    fn a_partially_staged_file_appears_in_both_groups() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        init_repo_with_file(dir.path(), "a.txt", "one\n");
+        let file = dir.path().join("a.txt");
+        // Stage one revision, then edit again without staging.
+        std::fs::write(&file, "one\ntwo\n").expect("edit 1");
+        stage(&file).expect("stage");
+        std::fs::write(&file, "one\ntwo\nthree\n").expect("edit 2");
+
+        let entries = status(&[dir.path().to_path_buf()]).expect("status");
+        assert!(entries.iter().any(|e| e.path.ends_with("a.txt") && e.staged));
+        assert!(entries.iter().any(|e| e.path.ends_with("a.txt") && !e.staged));
+    }
+
+    #[test]
+    fn commit_index_commits_only_what_is_staged() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        init_repo_with_file(dir.path(), "a.txt", "one\n");
+        set_identity(dir.path());
+        let file = dir.path().join("a.txt");
+        std::fs::write(&file, "one\ntwo\n").expect("modify a");
+        std::fs::write(dir.path().join("b.txt"), "fresh\n").expect("write b");
+
+        // Stage only a.txt, then commit the index.
+        stage(&file).expect("stage a");
+        commit_index(dir.path(), "commit a").expect("commit index");
+
+        // a.txt is committed (gone from status); b.txt is still untracked.
+        let entries = status(&[dir.path().to_path_buf()]).expect("status");
+        assert!(!entries.iter().any(|e| e.path.ends_with("a.txt")));
+        assert!(entries.iter().any(|e| e.path.ends_with("b.txt") && !e.staged));
+
+        // With nothing staged now, a second index commit is a no-op error.
+        assert!(matches!(
+            commit_index(dir.path(), "again"),
+            Err(GitError::NothingToCommit)
+        ));
     }
 
     #[test]
